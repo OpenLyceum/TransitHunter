@@ -1,14 +1,27 @@
-/**
- * RockOrGasKeyboardHelpContent.ts
- *
- * Keyboard-help dialog for the Rock or Gas? screen: the planet radio buttons and
- * the buttons.
- */
-
-import { BasicActionsKeyboardHelpSection, TwoColumnKeyboardHelpContent } from "scenerystack/scenery-phet";
+import {
+  BasicActionsKeyboardHelpSection,
+  KeyboardHelpIconFactory,
+  KeyboardHelpSection,
+  KeyboardHelpSectionRow,
+  TwoColumnKeyboardHelpContent,
+} from "scenerystack/scenery-phet";
+import { StringManager } from "../../i18n/StringManager.js";
 
 export class RockOrGasKeyboardHelpContent extends TwoColumnKeyboardHelpContent {
   public constructor() {
-    super([new BasicActionsKeyboardHelpSection()], []);
+    const help = StringManager.getInstance().getCompositionA11yStrings().keyboardHelp;
+    const section = new KeyboardHelpSection(help.headingStringProperty, [
+      KeyboardHelpSectionRow.labelWithIcon(
+        help.selectPlanetStringProperty,
+        KeyboardHelpIconFactory.arrowKeysRowIcon(),
+        {
+          labelInnerContent: help.selectPlanetDescriptionStringProperty,
+        },
+      ),
+      KeyboardHelpSectionRow.labelWithIcon(help.explanationStringProperty, KeyboardHelpIconFactory.spaceOrEnter(), {
+        labelInnerContent: help.explanationDescriptionStringProperty,
+      }),
+    ]);
+    super([section], [new BasicActionsKeyboardHelpSection()]);
   }
 }

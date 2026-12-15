@@ -315,6 +315,13 @@
       "controls": {
         "planet": "Planet",
         "explanation": "Explanation"
+      },
+      "keyboardHelp": {
+        "heading": "Compare planets",
+        "selectPlanet": "Select a planet",
+        "selectPlanetDescription": "Use the arrow keys in the planet list to select a planet and update its measurements.",
+        "explanation": "Open the explanation",
+        "explanationDescription": "Press Space or Enter on the explanation button to learn how density reveals composition."
       }
     }
   },
