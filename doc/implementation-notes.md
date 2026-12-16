@@ -12,6 +12,7 @@ src/
     model/orbitPhysics.ts       Kepler's third law, mass from the wobble (pure)
     model/lightCurveTools.ts    noise, folding, binning (pure)
     model/composition.ts        density, rocky radius, planet kind, Solar System
+    model/ironRadius.ts + data/pureIron.json   Zeng numerical pure-iron mass–radius guide
     model/archive.ts + data/archive.json   NASA Exoplanet Archive parameters
     model/PlanetPreset.ts, StarPreset.ts   enumerations shared by Dimming and Light Curve
     view/ChartFrameNode.ts, chartUtils.ts  bamboo chart frame (from StellarWobble / RelativisticDynamics)
@@ -21,8 +22,10 @@ src/
   lining-up/      LiningUpModel, Orbit3DViewNode, SkyViewNode, LiningUpChartNode, RandomSkyNode
   light-curve/    LightCurveModel, LightCurveChartNode
   hunt/           PlanetHuntModel, HuntTarget, LightCurveData + data/*.json, boxSearch (BLS period search),
-                  HuntChartNode, PeriodSearchNode (drawn in place of the chart), PointCloudNode, timeWindow
-  composition/    RockOrGasModel, CompositionPlanet, DensityScaleNode, MassRadiusDiagramNode
+                  huntChartMath, HuntChartNode, PeriodSearchNode (drawn in place of the chart),
+                  PointCloudNode, timeWindow
+  composition/    RockOrGasModel, CompositionPlanet, DensityScaleNode, MassRadiusDiagramNode,
+                  RockOrGasKeyboardHelpContent
   preferences/    Show equations (?showEquations), shared by the dialog and screens
 scripts/lightcurves/  offline Python data pipeline (venv and cache gitignored)
 ```
@@ -35,13 +38,20 @@ scripts/lightcurves/  offline Python data pipeline (venv and cache gitignored)
 - **Real photometry, not curves made from parameters.** The user asked for actual measurements, so
   Planet Hunt uses pipeline light curves from MAST. They are small after binning (216 KB for seven
   stars) and load lazily, so the first screens do not wait for them.
-- **Compact data format.** A uniform time grid (start, step) and whole-ppm values with null for gaps:
-  four years of Kepler-22 data is 63 KB.
+- **Compact data format and load-time validation.** A uniform time grid (start, step) and whole-ppm
+  values with null for gaps: four years of Kepler-22 data is 63 KB. `LightCurveData.loadLightCurve`
+  looks up targets in a typed `Map` of lazy loaders and verifies that each bundled file's
+  `timeSystem` is `"BKJD"` or `"BTJD"` before unpacking.
 - **Canvas for Planet Hunt points.** A bamboo ScatterPlot builds one Shape from every point; with
   17 500 points that is too slow to redraw while scrolling. `PointCloudNode` paints squares on a
   CanvasNode and skips points outside the ranges.
-- **Clicks mark dips, drags scroll.** A press on the Planet Hunt chart that moves less than 4 px
-  marks a dip at that time. "Mark the middle" gives keyboard users the same action.
+- **Clicks mark dips, drags scroll — with button paths for keyboard users.** Direct drag, wheel
+  zoom, and click-to-mark on `HuntChartNode` are pointer-only (a press that moves less than 4 px
+  marks a dip at that time). Keyboard users scroll and zoom with the arrow and zoom buttons and mark
+  a dip with "Mark the middle".
+- **Keyboard help on every screen.** Each screen wires its own `*KeyboardHelpContent` into the
+  navigation-bar dialog, including `RockOrGasKeyboardHelpContent` (planet selection with arrow keys
+  and explanation toggle with Space/Enter alongside `BasicActionsKeyboardHelpSection`).
 - **The brightness axis of Planet Hunt** ignores only the two most extreme points at each end. A
   fraction-based clip removed Kepler-22's transits, which are only a few points in 17 500.
 - **Dimming draws both views at one horizontal scale** so the planet lines up between them. The
@@ -70,16 +80,27 @@ scripts/lightcurves/  offline Python data pipeline (venv and cache gitignored)
 
 ## Testing
 
-- `transitPhysics`, `orbitPhysics`, `lightCurveTools`, `composition`: known systems and limits.
-- `realData.test.ts`: every bundled light curve, folded at the archive period, gives the archive
-  radius within 15 %; densities of the Rock or Gas? planets.
-- One model test per screen (`DimmingModel`, `LiningUpModel`, `LightCurveModel`, `PlanetHuntModel`,
-  `RockOrGasModel`), plus `timeWindow` and `TimeModel`. They cover the star-dependent limits, marks
-  with a missed dip (HD 189733's gap), the period search on HD 189733 and the far side, and every
-  archive K against its mass.
-- `boxSearch.test.ts`: a shallow box dip in noise (period, depth, duration, epoch), pure noise, echo
-  peaks at twice the period, chunked advance and negative times.
-- `memory-leak.test.ts` covers the shared nodes and the chart nodes.
+Requires Node ≥ 26 (`engines.node: ">=26"`).
 
-Fuzz with `npm run test:fuzz`. In the dev console the screen models are
-`phet.joist.sim.screens[i].model`, at index 0 when the URL has `?screens=n`.
+- `npm test` (Vitest with `--expose-gc`):
+  - `transitPhysics`, `orbitPhysics`, `lightCurveTools`, `composition`, `ironRadius`: known systems
+    and limits.
+  - `realData.test.ts`: every bundled light curve, folded at the archive period, gives the archive
+    radius within 15 %; densities of the Rock or Gas? planets.
+  - One model test per screen (`DimmingModel`, `LiningUpModel`, `LightCurveModel`, `PlanetHuntModel`,
+    `RockOrGasModel`), plus `huntChartMath`, `timeWindow`, `TimeModel`, and view/a11y specs
+    (`LiningUpChartNode`, `PlanetHuntScreenSummaryContent`, `RockOrGasScreenView`). They cover the
+    star-dependent limits, marks with a missed dip (HD 189733's gap), the period search on HD 189733
+    and the far side, and every archive K against its mass.
+  - `boxSearch.test.ts`: a shallow box dip in noise (period, depth, duration, epoch), pure noise,
+    echo peaks at twice the period, chunked advance and negative times.
+  - `memory-leak.test.ts` covers the shared nodes and the chart nodes.
+- `npm run test:soak` — headless (`tests/soak/headless.soak.ts` via `vitest.soak.config.ts`) and
+  browser (`tests/soak/browser.spec.ts`) leak soaks.
+- `npm run test:fuzz` (`test:fuzz:quick` / `test:fuzz:long`) — Playwright fuzz smoke
+  (`tests/fuzz/fuzz.spec.ts`).
+- `npm run test:architecture` — `tests/architecture.node-test.ts` and
+  `tests/biome-plugins.node-test.ts`.
+
+In the dev console the screen models are `phet.joist.sim.screens[i].model`, at index 0 when the URL
+has `?screens=n`.
