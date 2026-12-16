@@ -92,4 +92,4 @@ See the shared Vitest setup (`vitest.config.ts`, `tests/setup.ts`) and `tests/me
 
 ## Compliance carve-outs
 
-- `skill:keyboard-help-sections`: `RockOrGasScreen` has no sliders; it only imports `createEquationNode` and `createExplanationButton` from the shared `common/view/controls.ts`, which also defines `createNumberControl` for the other four screens.
+None.
