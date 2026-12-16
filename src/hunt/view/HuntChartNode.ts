@@ -375,6 +375,8 @@ export class HuntChartNode extends Node {
       }
     };
 
+    // pointer-only: drag/wheel/click on the plot; keyboard users scroll and zoom with the
+    // arrow and zoom buttons and mark a dip with the "Mark the middle" button.
     const dragArea = new Rectangle(0, 0, width, height, { fill: "rgba(0,0,0,0)", cursor: "ew-resize" });
     let lastDragX = 0;
     let pressX = 0;
