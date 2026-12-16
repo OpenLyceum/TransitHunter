@@ -20,8 +20,6 @@
     "solarMasses": "M<sub>☉</sub>",
     "earthMasses": "M<sub>⊕</sub>",
     "jupiterMasses": "M<sub>J</sub>",
-    "gramsPerCubicCentimeter": "g/cm<sup>3</sup>",
-    "metersPerSecond": "m/s",
     "ppm": "ppm"
   },
   "common": {
