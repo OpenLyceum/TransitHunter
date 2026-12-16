@@ -966,3 +966,10 @@ TransitHunterNamespace.register("TransitHunterConstants", {
   SCREEN_VIEW_MARGIN,
   PANEL_CORNER_RADIUS,
 });
+
+/**
+ * Held-key timing for the keyboard drag listeners (ms). KeyboardDragListener's defaults (500/400)
+ * repeat far slower than the browser key repeat these controls used before, so a held key glides.
+ */
+export const KEY_HOLD_DELAY_MS = 400;
+export const KEY_HOLD_INTERVAL_MS = 50;

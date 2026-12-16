@@ -32,11 +32,11 @@ import { Shape } from "scenerystack/kite";
 import {
   DragListener,
   HBox,
-  KeyboardListener,
   Line,
   Node,
   Path,
   Rectangle,
+  RichDragListener,
   type SceneryEvent,
   Text,
   VBox,
@@ -49,7 +49,7 @@ import { ChartFrameNode } from "../../common/view/ChartFrameNode.js";
 import { linkUntilDisposed } from "../../common/view/linkUntilDisposed.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import TransitHunterColors from "../../TransitHunterColors.js";
-import { FONTS } from "../../TransitHunterConstants.js";
+import { FONTS, KEY_HOLD_DELAY_MS, KEY_HOLD_INTERVAL_MS } from "../../TransitHunterConstants.js";
 import {
   clippedBrightnessRange,
   foldedFullRangeHours,
@@ -81,6 +81,8 @@ const BUTTON_SIZE: number = HUNT_CHART_NODE_SETTINGS.BUTTON_SIZE;
 
 /** A press that moves less than this (px) is a click, which marks a dip. */
 const CLICK_TOLERANCE: number = HUNT_CHART_NODE_SETTINGS.CLICK_TOLERANCE;
+/** One arrow-key step of the depth line, in view pixels. */
+const DEPTH_KEY_STEP_PX = 2;
 
 /** Bins of the folded averages across the shown window. */
 const FOLDED_BINS: number = HUNT_CHART_NODE_SETTINGS.FOLDED_BINS;
@@ -186,23 +188,26 @@ export class HuntChartNode extends Node {
     const setDepthFromY = (viewY: number): void => {
       model.depthProperty.value = HUNT_DEPTH_RANGE.constrainValue(100 - transform.viewToModelY(viewY));
     };
-    depthHandle.addInputListener(
-      new DragListener({
+    // One RichDragListener: the pointer half on the handle, the keyboard half (up/down arrows or
+    // W/S, in view pixels) on the focusable line.
+    const depthDragListener = new RichDragListener({
+      dragListenerOptions: {
         drag: (event) => setDepthFromY(frame.globalToLocalPoint(event.pointer.point).y),
-      }),
-    );
+      },
+      keyboardDragListenerOptions: {
+        keyboardDragDirection: "upDown",
+        dragDelta: DEPTH_KEY_STEP_PX,
+        shiftDragDelta: DEPTH_KEY_STEP_PX,
+        moveOnHoldDelay: KEY_HOLD_DELAY_MS,
+        moveOnHoldInterval: KEY_HOLD_INTERVAL_MS,
+        drag: (_event, listener) => setDepthFromY(depthLine.y + listener.modelDelta.y),
+      },
+    });
+    depthHandle.addInputListener(depthDragListener.dragListener);
     depthLine.tagName = "div";
     depthLine.focusable = true;
     depthLine.accessibleName = a11y.controls.depthLineStringProperty;
-    depthLine.addInputListener(
-      new KeyboardListener({
-        keys: ["arrowUp", "arrowDown"],
-        fireOnHold: true,
-        fire: (_event, keysPressed) => {
-          setDepthFromY(depthLine.y + (keysPressed === "arrowUp" ? -2 : 2));
-        },
-      }),
-    );
+    depthLine.addInputListener(depthDragListener.keyboardDragListener);
     frame.overlayLayer.addChild(depthLine);
 
     const loading = new Text(strings.loadingStringProperty, {
@@ -526,6 +531,9 @@ export class HuntChartNode extends Node {
     this.children = [frame, controls];
 
     this.disposeEmitter.addListener(() => {
+      depthHandle.removeInputListener(depthDragListener.dragListener);
+      depthLine.removeInputListener(depthDragListener.keyboardDragListener);
+      depthDragListener.dispose();
       multilink.dispose();
       enabledLink.dispose();
       model.lightCurveProperty.unlink(onCurve);

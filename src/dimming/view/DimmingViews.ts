@@ -19,7 +19,7 @@ import { DIMMING_VIEWS_SETTINGS } from "../../TransitHunterConstants.js";
 
 import { DerivedProperty, Multilink, PatternStringProperty, type TReadOnlyProperty } from "scenerystack/axon";
 import { Shape } from "scenerystack/kite";
-import { DragListener, KeyboardListener, Node, Path, Rectangle, RichText, Text } from "scenerystack/scenery";
+import { Node, Path, Rectangle, RichDragListener, RichText, Text } from "scenerystack/scenery";
 import { ArrowNode } from "scenerystack/scenery-phet";
 import { skyPosition } from "../../common/model/transitPhysics.js";
 import { linkUntilDisposed } from "../../common/view/linkUntilDisposed.js";
@@ -27,7 +27,7 @@ import { drawnPlanet, PlanetNode } from "../../common/view/PlanetNode.js";
 import { StarNode } from "../../common/view/StarNode.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import TransitHunterColors from "../../TransitHunterColors.js";
-import { FONTS } from "../../TransitHunterConstants.js";
+import { FONTS, KEY_HOLD_DELAY_MS, KEY_HOLD_INTERVAL_MS } from "../../TransitHunterConstants.js";
 import { DIMMING_ORBIT_IN_STAR_RADII, type DimmingModel } from "../model/DimmingModel.js";
 
 /** Vertical squash of the orbit in the side view (seen from slightly above). */
@@ -202,8 +202,9 @@ export class EarthViewNode extends Node {
     const occluder = new StarNode(temperatureProperty, starRadius, { x: cx, y: cy, glow: false });
 
     // ── Drag the planet along its orbit, or move it with the arrow keys ────────
-    planet.addInputListener(
-      new DragListener({
+    // One RichDragListener; its keyboard half is left/right only (arrows or A/D), in orbits.
+    const planetDragListener = new RichDragListener({
+      dragListenerOptions: {
         start: () => {
           model.isDraggingProperty.value = true;
         },
@@ -214,21 +215,21 @@ export class EarthViewNode extends Node {
         end: () => {
           model.isDraggingProperty.value = false;
         },
-      }),
-    );
+      },
+      keyboardDragListenerOptions: {
+        keyboardDragDirection: "leftRight",
+        dragDelta: KEYBOARD_PHASE_STEP,
+        shiftDragDelta: KEYBOARD_PHASE_STEP,
+        moveOnHoldDelay: KEY_HOLD_DELAY_MS,
+        moveOnHoldInterval: KEY_HOLD_INTERVAL_MS,
+        // On the near side the planet moves left to right as the phase grows.
+        drag: (_event, listener) => model.advance(listener.modelDelta.x),
+      },
+    });
+    planet.addInputListener(planetDragListener);
     planet.tagName = "div";
     planet.focusable = true;
     planet.accessibleName = a11y.controls.movePlanetStringProperty;
-    planet.addInputListener(
-      new KeyboardListener({
-        keys: ["arrowLeft", "arrowRight"],
-        fireOnHold: true,
-        fire: (_event, keysPressed) => {
-          // On the near side the planet moves left to right as the phase grows.
-          model.advance(keysPressed === "arrowRight" ? KEYBOARD_PHASE_STEP : -KEYBOARD_PHASE_STEP);
-        },
-      }),
-    );
 
     const magnifiedProperty = new DerivedProperty(
       [model.radiusRatioProperty],
@@ -284,6 +285,8 @@ export class EarthViewNode extends Node {
       },
     );
     this.disposeEmitter.addListener(() => {
+      planet.removeInputListener(planetDragListener);
+      planetDragListener.dispose();
       multilink.dispose();
       star.dispose();
       occluder.dispose();
