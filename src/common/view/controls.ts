@@ -100,7 +100,7 @@ export function createNumberControl(
 ): NumberControl {
   const figures = options.significantFigures ?? 3;
   const logarithmic = options.logarithmic ?? false;
-  const units = StringManager.getInstance().getUnits();
+  const units = StringManager.getInstance().getUnitStrings();
 
   const controlledProperty = logarithmic ? createLogarithmicProxy(numberProperty, range, figures) : numberProperty;
   const controlledRange = logarithmic ? new Range(Math.log10(range.min), Math.log10(range.max)) : range;

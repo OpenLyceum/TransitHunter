@@ -75,7 +75,7 @@ export class DimmingScreenView extends ScreenView {
     const stringManager = StringManager.getInstance();
     const strings = stringManager.getDimmingStrings();
     const common = stringManager.getCommonStrings();
-    const units = stringManager.getUnits();
+    const units = stringManager.getUnitStrings();
     const a11y = stringManager.getDimmingA11yStrings();
     const bounds = this.layoutBounds;
 

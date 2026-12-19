@@ -93,7 +93,7 @@ export class StringManager {
   }
 
   /** Unit symbols and the "value units" pattern. */
-  public getUnits() {
+  public getUnitStrings() {
     return stringProperties.units;
   }
 
@@ -145,6 +145,11 @@ export class StringManager {
   /** Accessibility strings for the Rock or Gas? screen. */
   public getCompositionA11yStrings() {
     return stringProperties.a11y.composition;
+  }
+
+  /** Accessibility strings for every screen, one group per screen key. */
+  public getA11yStrings() {
+    return stringProperties.a11y;
   }
 
   /**
