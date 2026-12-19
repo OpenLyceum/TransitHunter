@@ -14,7 +14,7 @@ import { formatGrouped, formatSignificant } from "./chartUtils.js";
 
 /** "{{value}} {{units}}" with the localized pattern. */
 export function valueWithUnits(value: string, units: string): string {
-  return StringUtils.fillIn(StringManager.getInstance().getUnits().valueUnitsPatternStringProperty.value, {
+  return StringUtils.fillIn(StringManager.getInstance().getUnitStrings().valueUnitsPatternStringProperty.value, {
     value: value,
     units: units,
   });
@@ -67,7 +67,7 @@ export function drawingMagnification(truePixels: number, minimum: number): numbe
 
 /** A duration in days ("3.52 days"), or years above two years. */
 export function formatDays(days: number): string {
-  const units = StringManager.getInstance().getUnits();
+  const units = StringManager.getInstance().getUnitStrings();
   return valueWithUnits(
     formatSignificant(days, FORMATTERS_SETTINGS.FORMAT_DAYS_DIGITS),
     units.daysStringProperty.value,
@@ -76,7 +76,7 @@ export function formatDays(days: number): string {
 
 /** A duration in hours ("2.9 h"). */
 export function formatHours(hours: number): string {
-  const units = StringManager.getInstance().getUnits();
+  const units = StringManager.getInstance().getUnitStrings();
   return valueWithUnits(
     formatSignificant(hours, FORMATTERS_SETTINGS.FORMAT_HOURS_DIGITS),
     units.hoursStringProperty.value,
@@ -88,7 +88,7 @@ const JUPITER_MASS_THRESHOLD_EARTH: number = FORMATTERS_SETTINGS.JUPITER_MASS_TH
 
 /** A planet mass given in Earth masses: in Earth masses when small, Jupiter masses when large. */
 export function formatPlanetMass(massEarth: number): string {
-  const units = StringManager.getInstance().getUnits();
+  const units = StringManager.getInstance().getUnitStrings();
   return massEarth < JUPITER_MASS_THRESHOLD_EARTH
     ? valueWithUnits(
         formatSignificant(massEarth, FORMATTERS_SETTINGS.FORMAT_PLANET_MASS_DIGITS),

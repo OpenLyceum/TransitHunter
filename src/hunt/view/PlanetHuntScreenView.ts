@@ -80,7 +80,7 @@ export class PlanetHuntScreenView extends ScreenView {
     const stringManager = StringManager.getInstance();
     const strings = stringManager.getHuntStrings();
     const common = stringManager.getCommonStrings();
-    const units = stringManager.getUnits();
+    const units = stringManager.getUnitStrings();
     const a11y = stringManager.getHuntA11yStrings();
     const bounds = this.layoutBounds;
 
