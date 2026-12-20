@@ -92,4 +92,4 @@ See the shared Vitest setup (`vitest.config.ts`, `tests/setup.ts`) and `tests/me
 
 ## Compliance carve-outs
 
-None.
+- `biome.json`: excludes `src/hunt/model/data/` and `src/common/model/data/`, the light curves and archive data written by `scripts/lightcurves/fetch_lightcurves.py`; the formatter would put one number per line.
