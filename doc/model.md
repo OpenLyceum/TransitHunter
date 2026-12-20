@@ -1,6 +1,17 @@
-# Transit Hunter — model
+# Transit Hunter — Model
 
-Physics and data behind the five screens. Code: `src/common/model/`.
+Physics and observational data behind the five screens. Architecture and UI decisions are in
+[implementation-notes.md](./implementation-notes.md).
+
+## Overview
+
+Transit Hunter builds the transit method of exoplanet discovery across five screens — **Dimming**
+(disk overlap and transit depth `δ = (R_p / R★)²`), **Lining Up** (orbital inclination, impact
+parameter and geometric transit probability `(R★ + R_p)/a`), **Light Curve** (quadratic limb
+darkening, photon noise and phase-folding SNR), **Planet Hunt** (real binned TESS and Kepler light
+curves with manual dip marking, Box Least Squares period search and secondary-eclipse folding) and
+**Rock or Gas?** (combining transit radii with radial-velocity or TTV masses against bulk-density
+and Zeng mass–radius composition curves). Core model modules live in `src/common/model/`.
 
 ## Transit geometry (`transitPhysics.ts`)
 
@@ -137,3 +148,30 @@ When the Light Curve screen caps its number of displayed points, each coarse bin
 the model brightness across its exposure interval, as well as reducing its Gaussian noise.
 This applies to both wide and zoomed charts. A bin longer than the transit dilutes the dip;
 its midpoint alone must not be assigned the precision of many averaged exposures.
+
+## Simplifications and assumptions
+
+- **Circular orbits (`e = 0`).** All synthetic curves and `K → M_p` mass inversions assume circular
+  orbits (archive `K` values inconsistent with circular masses, such as eccentric Kepler-22 b, are
+  excluded by the pipeline).
+- **Single Sun-like quadratic limb-darkening law (`u₁ = 0.40, u₂ = 0.26`).** On the Light Curve
+  screen, the same visible/Kepler-band coefficients are used across all star presets (`200`-ring
+  radial quadrature), while Dimming uses a uniform stellar disk.
+- **Pre-detrended MAST light curves with white Gaussian synthetic noise.** Planet Hunt ships
+  Savitzky–Golay-flattened PDCSAP light curves on uniform time grids (`10 min` to `2 h` bins); the
+  synthetic Light Curve screen models uncorrelated Gaussian noise without red granulation/spot drift.
+- **Cold solid/water interior guides.** Mass–radius composition curves omit irradiation-driven
+  atmospheric inflation (relevant to hot Jupiters and sub-Neptunes).
+
+## References
+
+- S. Seager & G. Mallén-Ornelas, "A Unique Solution of Planet and Star Parameters from an Extrasolar
+  Planet Transit Light Curve," *Astrophysical Journal* **585**, 1038–1055 (2003).
+- G. Kovács, S. Zucker & T. Mazeh, "A box-fitting algorithm in the search for periodic transits,"
+  *Astronomy & Astrophysics* **391**, 369–377 (2002) — Box Least Squares (BLS).
+- L. Zeng, D. D. Sasselov & S. B. Jacobsen, "Mass–Radius Relation for Rocky Planets based on PREM,"
+  *Astrophysical Journal* **819**, 127 (2016), plus Zeng's numerical pure-Fe table.
+- W. J. Borucki et al., "Kepler's Optical Phase Curve of the Exoplanet HAT-P-7b," *Science* **325**,
+  709 (2009).
+- MAST Kepler & TESS PDCSAP archive (via Lightkurve) and NASA Exoplanet Archive `pscomppars`
+  (retrieved 2026-11-05).

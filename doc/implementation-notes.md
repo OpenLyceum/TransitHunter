@@ -80,27 +80,19 @@ scripts/lightcurves/  offline Python data pipeline (venv and cache gitignored)
 
 ## Testing
 
-Requires Node ≥ 26 (`engines.node: ">=26"`).
-
 - `npm test` (Vitest with `--expose-gc`):
   - `transitPhysics`, `orbitPhysics`, `lightCurveTools`, `composition`, `ironRadius`: known systems
-    and limits.
-  - `realData.test.ts`: every bundled light curve, folded at the archive period, gives the archive
-    radius within 15 %; densities of the Rock or Gas? planets.
-  - One model test per screen (`DimmingModel`, `LiningUpModel`, `LightCurveModel`, `PlanetHuntModel`,
-    `RockOrGasModel`), plus `huntChartMath`, `timeWindow`, `TimeModel`, and view/a11y specs
-    (`LiningUpChartNode`, `PlanetHuntScreenSummaryContent`, `RockOrGasScreenView`). They cover the
-    star-dependent limits, marks with a missed dip (HD 189733's gap), the period search on HD 189733
-    and the far side, and every archive K against its mass.
-  - `boxSearch.test.ts`: a shallow box dip in noise (period, depth, duration, epoch), pure noise,
-    echo peaks at twice the period, chunked advance and negative times.
-  - `memory-leak.test.ts` covers the shared nodes and the chart nodes.
-- `npm run test:soak` — headless (`tests/soak/headless.soak.ts` via `vitest.soak.config.ts`) and
-  browser (`tests/soak/browser.spec.ts`) leak soaks.
-- `npm run test:fuzz` (`test:fuzz:quick` / `test:fuzz:long`) — Playwright fuzz smoke
-  (`tests/fuzz/fuzz.spec.ts`).
-- `npm run test:architecture` — `tests/architecture.node-test.ts` and
-  `tests/biome-plugins.node-test.ts`.
+    and analytic limits.
+  - `realData.test.ts`: every bundled MAST light curve, folded at the archive period, recovers the
+    archive radius within `15 %`; densities of the Rock or Gas? planets.
+  - Screen model, helper and view/a11y specs (`DimmingModel`, `LiningUpModel`, `LightCurveModel`,
+    `PlanetHuntModel`, `RockOrGasModel`, `huntChartMath`, `timeWindow`, `TimeModel`,
+    `LiningUpChartNode`, `PlanetHuntScreenSummaryContent`, `RockOrGasScreenView`): star-dependent
+    slider limits, ephemeris marks across HD 189733's TESS gap, BLS search on HD 189733 and far-side
+    folding, and archive `K` vs mass consistency.
+  - `boxSearch.test.ts`: shallow box dip in noise, pure noise, `2P` echo peaks, chunked `advanceFor`
+    and negative times.
+  - `memory-leak.test.ts`: WeakRef/GC checks on shared nodes and chart nodes.
 
-In the dev console the screen models are `phet.joist.sim.screens[i].model`, at index 0 when the URL
+In the dev console the screen models are `phet.joist.sim.screens[i].model`, at index `0` when the URL
 has `?screens=n`.
