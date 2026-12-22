@@ -45,3 +45,6 @@ audit.json
 scripts/lightcurves/.venv/
 scripts/lightcurves/cache/
 __pycache__/
+
+# Template-owned entries
+.vitest/
