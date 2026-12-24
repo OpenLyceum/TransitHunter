@@ -1,4 +1,5 @@
 import { roundSymmetric } from "scenerystack/dot";
+import { MARK_EPHEMERIS_SETTINGS } from "../../TransitHunterConstants.js";
 
 /**
  * lightCurveTools.ts
@@ -86,55 +87,93 @@ export type Ephemeris = {
   readonly referenceTime: number;
 };
 
-/**
- * The period of transits marked at these times, allowing for transits that were
- * missed (lost in a data gap, or not marked) between the marks.
- *
- * The shortest spacing between neighbouring marks is a first guess P₀. Each mark
- * is then numbered by the whole number of orbits n since the first mark,
- * round((t − t₀) / P), and a least-squares line t = t_ref + n·P through the
- * marks gives the period; this is repeated once with the refined P. Plain
- * averaging, (last − first) / (count − 1), is wrong as soon as one transit is
- * missing: dips at 0, 1 and 3 orbits would give 1.5 orbits.
- *
- * Marks closer together than `minSeparation` count as one (a dip marked twice).
- * Returns null with fewer than two distinct marks.
- */
-export function ephemerisFromMarks(times: readonly number[], minSeparation: number): Ephemeris | null {
-  const sorted = [...times].sort((a, b) => a - b);
+/** The marks in time order, with those closer together than `minSeparation` counted once (a dip marked twice). */
+export function distinctMarks(times: readonly number[], minSeparation: number): number[] {
   const distinct: number[] = [];
-  for (const time of sorted) {
+  for (const time of [...times].sort((a, b) => a - b)) {
     const last = distinct[distinct.length - 1];
     if (last === undefined || time - last >= minSeparation) {
       distinct.push(time);
     }
   }
-  if (distinct.length < 2) {
+  return distinct;
+}
+
+/** A mark and the whole number of orbits it is numbered with. */
+type NumberedMark = { readonly time: number; readonly orbit: number };
+
+/** Least-squares line time = referenceTime + orbit · period through at least two marks with different numbers. */
+function fitEphemeris(marks: readonly NumberedMark[]): Ephemeris {
+  const meanOrbit = marks.reduce((sum, mark) => sum + mark.orbit, 0) / marks.length;
+  const meanTime = marks.reduce((sum, mark) => sum + mark.time, 0) / marks.length;
+  let numerator = 0;
+  let denominator = 0;
+  for (const mark of marks) {
+    const orbits = mark.orbit - meanOrbit;
+    numerator += orbits * (mark.time - meanTime);
+    denominator += orbits * orbits;
+  }
+  const period = numerator / denominator;
+  return { period: period, referenceTime: meanTime - period * meanOrbit };
+}
+
+/** Scatter of the marks about the fit, in the unit of the times (two parameters are fitted; 0 for two marks). */
+function markScatter(marks: readonly NumberedMark[], fit: Ephemeris): number {
+  const squares = marks.reduce((sum, mark) => sum + (mark.time - fit.referenceTime - mark.orbit * fit.period) ** 2, 0);
+  return marks.length > 2 ? Math.sqrt(squares / (marks.length - 2)) : 0;
+}
+
+/**
+ * The period of transits marked at these times, allowing for transits that were
+ * missed (lost in a data gap, or not marked) between the marks.
+ *
+ * The two closest marks are taken to be k = 1, 2, 3 … orbits apart. For each k the
+ * other marks are numbered by whole orbits in order of distance from that pair,
+ * and a least-squares line t = t_ref + n·P is refitted after each one, so the
+ * period is already well known when a distant mark is numbered. The first k (the
+ * longest period) whose marks scatter about the line by less than MAX_SCATTER of
+ * the period is used. Dips at 0, 2 and 5 orbits thus give one orbit (k = 2),
+ * while 0, 2 and 4 are as well explained by two.
+ *
+ * Marks closer together than `minSeparation` count as one (a dip marked twice).
+ * Returns null with fewer than two distinct marks, or when no period fits them.
+ */
+export function ephemerisFromMarks(times: readonly number[], minSeparation: number): Ephemeris | null {
+  const distinct = distinctMarks(times, minSeparation);
+  const first = distinct[0];
+  if (first === undefined || distinct.length < 2) {
     return null;
   }
-  const first = distinct[0] ?? 0;
-  let period = Number.POSITIVE_INFINITY;
-  for (let i = 1; i < distinct.length; i++) {
-    period = Math.min(period, (distinct[i] ?? 0) - (distinct[i - 1] ?? 0));
-  }
-  let referenceTime = first;
-  for (let iteration = 0; iteration < 2; iteration++) {
-    const cycles = distinct.map((time) => roundSymmetric((time - first) / period));
-    const count = distinct.length;
-    const meanN = cycles.reduce((sum, n) => sum + n, 0) / count;
-    const meanT = distinct.reduce((sum, t) => sum + t, 0) / count;
-    let numerator = 0;
-    let denominator = 0;
-    distinct.forEach((time, i) => {
-      const dn = (cycles[i] ?? 0) - meanN;
-      numerator += dn * (time - meanT);
-      denominator += dn * dn;
-    });
-    if (denominator === 0) {
-      break;
+  let start = first;
+  let end = Number.POSITIVE_INFINITY;
+  distinct.forEach((time, i) => {
+    const previous = distinct[i - 1];
+    if (previous !== undefined && time - previous < end - start) {
+      start = previous;
+      end = time;
     }
-    period = numerator / denominator;
-    referenceTime = meanT - period * meanN;
+  });
+  const middle = (start + end) / 2;
+  const others = distinct
+    .filter((time) => time !== start && time !== end)
+    .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+
+  for (let k = 1; k <= MARK_EPHEMERIS_SETTINGS.MAX_ORBITS_BETWEEN_CLOSEST; k++) {
+    const marks: NumberedMark[] = [
+      { time: start, orbit: 0 },
+      { time: end, orbit: k },
+    ];
+    let fit = fitEphemeris(marks);
+    for (const time of others) {
+      marks.push({ time: time, orbit: roundSymmetric((time - fit.referenceTime) / fit.period) });
+      fit = fitEphemeris(marks);
+    }
+    const distinctOrbits = new Set(marks.map((mark) => mark.orbit)).size === marks.length;
+    if (distinctOrbits && markScatter(marks, fit) <= MARK_EPHEMERIS_SETTINGS.MAX_SCATTER * fit.period) {
+      // Number the transits from the earliest mark.
+      const earliestOrbit = Math.min(...marks.map((mark) => mark.orbit));
+      return { period: fit.period, referenceTime: fit.referenceTime + earliestOrbit * fit.period };
+    }
   }
-  return { period, referenceTime };
+  return null;
 }

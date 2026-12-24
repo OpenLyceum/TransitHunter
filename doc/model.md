@@ -47,9 +47,13 @@ the phase (t − t₀)/P − round(·), in [−0.5, 0.5). On the Light Curve scr
 10 minutes; the signal-to-noise ratio is δ / (σ/√n) with n the measurements inside the dip over all
 folded transits. Below 3 the dip is "lost", 3–7 "a hint", above 7 "a clear detection".
 
-**Period from marked dips** (`ephemerisFromMarks`). The shortest spacing between neighbouring marks
-is a first guess P₀; each mark is numbered by round((t − t₀)/P) and a least-squares line
-t = t<sub>ref</sub> + nP gives the period and reference time, repeated once with the refined P.
+**Period from marked dips** (`ephemerisFromMarks`). The two closest marks are
+taken to be k = 1, 2, 3 … (at most 5) orbits apart. For each k the other marks are numbered by whole
+orbits, nearest first, and a least-squares line t = t<sub>ref</sub> + nP is refitted after each one.
+The first k (the longest period) whose marks scatter about the line by at most 5 % of the period gives
+the period and reference time; if none does, the sim says that no single period fits. Marks on orbits
+0, 2 and 5 thus give P, while 0, 2 and 4 give 2P, which explains them as well. Two close marks and one
+many orbits away stay ambiguous: the error of the close pair may add up to a whole orbit.
 This allows for dips missed between marks (lost in data gaps): plain averaging,
 (last − first)/(count − 1), gave 2.54 days instead of 2.22 for HD 189733 (one transit in the TESS
 mid-sector gap) and 5.58 instead of 4.89 for Kepler-7. Marks closer than 0.15 day count as one.

@@ -47,8 +47,12 @@ scripts/lightcurves/  offline Python data pipeline (venv and cache gitignored)
   CanvasNode and skips points outside the ranges.
 - **Clicks mark dips, drags scroll — with button paths for keyboard users.** Direct drag, wheel
   zoom, and click-to-mark on `HuntChartNode` are pointer-only (a press that moves less than 4 px
-  marks a dip at that time). Keyboard users scroll and zoom with the arrow and zoom buttons and mark
-  a dip with "Mark the middle".
+  marks a dip at that time). Keyboard users scroll and zoom with the arrow and zoom buttons, go to the
+  dips that stand out with "Next dip" and "Previous dip" (`dipFinder`: runs of at least three points 5σ
+  below normal), and mark one with "Mark the middle". A paragraph describes the window (its days, the
+  brightness at its middle, its lowest point) and is announced after each button press.
+- **A light curve that fails to load** sets `PlanetHuntModel.loadFailedProperty`; the view shows a
+  message with a Try again button, and Reset All also loads again.
 - **Keyboard help on every screen.** Each screen wires its own `*KeyboardHelpContent` into the
   navigation-bar dialog, including `RockOrGasKeyboardHelpContent` (planet selection with arrow keys
   and explanation toggle with Space/Enter alongside `BasicActionsKeyboardHelpSection`).
@@ -86,8 +90,9 @@ scripts/lightcurves/  offline Python data pipeline (venv and cache gitignored)
   - `realData.test.ts`: every bundled MAST light curve, folded at the archive period, recovers the
     archive radius within `15 %`; densities of the Rock or Gas? planets.
   - Screen model, helper and view/a11y specs (`DimmingModel`, `LiningUpModel`, `LightCurveModel`,
-    `PlanetHuntModel`, `RockOrGasModel`, `huntChartMath`, `timeWindow`, `TimeModel`,
-    `LiningUpChartNode`, `PlanetHuntScreenSummaryContent`, `RockOrGasScreenView`): star-dependent
+    `PlanetHuntModel`, `RockOrGasModel`, `dipFinder`, `huntChartMath`, `timeWindow`, `TimeModel`,
+    `LiningUpChartNode`, `PlanetHuntScreenSummaryContent`, `PlanetHuntScreenView`,
+    `RockOrGasScreenView`): star-dependent
     slider limits, ephemeris marks across HD 189733's TESS gap, BLS search on HD 189733 and far-side
     folding, and archive `K` vs mass consistency.
   - `boxSearch.test.ts`: shallow box dip in noise, pure noise, `2P` echo peaks, chunked `advanceFor`

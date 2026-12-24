@@ -78,6 +78,7 @@ export class LiningUpScreenView extends ScreenView {
     const strings = stringManager.getLiningUpStrings();
     const common = stringManager.getCommonStrings();
     const units = stringManager.getUnitStrings();
+    const spokenUnits = StringManager.getInstance().getSpokenUnitStrings();
     const a11y = stringManager.getLiningUpA11yStrings();
     const bounds = this.layoutBounds;
 
@@ -123,6 +124,7 @@ export class LiningUpScreenView extends ScreenView {
       INCLINATION_RANGE,
       {
         unitsProperty: units.degreesStringProperty,
+        spokenUnitsProperty: spokenUnits.degreesStringProperty,
         compactUnits: true,
         significantFigures: LINING_UP_SCREEN_VIEW_SETTINGS.INCLINATION_CONTROL_SIGNIFICANT_FIGURES,
         delta: LINING_UP_SCREEN_VIEW_SETTINGS.INCLINATION_CONTROL_DELTA,
@@ -131,6 +133,7 @@ export class LiningUpScreenView extends ScreenView {
     );
     const distanceControl = createNumberControl(common.distanceStringProperty, model.distanceProperty, DISTANCE_RANGE, {
       unitsProperty: units.auStringProperty,
+      spokenUnitsProperty: spokenUnits.astronomicalUnitsStringProperty,
       logarithmic: true,
       significantFigures: LINING_UP_SCREEN_VIEW_SETTINGS.DISTANCE_CONTROL_SIGNIFICANT_FIGURES,
       accessibleName: a11y.controls.distanceStringProperty,

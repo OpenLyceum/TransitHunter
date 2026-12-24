@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { HuntTarget } from "../src/hunt/model/HuntTarget.js";
+import { loadLightCurve } from "../src/hunt/model/LightCurveData.js";
 import { MAX_MARKS, PlanetHuntModel } from "../src/hunt/model/PlanetHuntModel.js";
 
 /** Waits until the model's light curve has loaded. */
@@ -92,10 +93,42 @@ describe("PlanetHuntModel", () => {
     const model = new PlanetHuntModel();
     await loaded(model);
     const planet = model.planetsProperty.value[0]!;
+    // From the period search and the far side, it must still end on the folded transit.
+    model.farSideProperty.value = true;
+    model.showSearchProperty.value = true;
     model.useArchiveEphemeris(planet);
+    expect(model.foldProperty.value).toBe(true);
+    expect(model.farSideProperty.value).toBe(false);
+    expect(model.showSearchProperty.value).toBe(false);
     const curve = model.lightCurveProperty.value!;
     const predicted = planet.transitMidBjd - curve.zeroBjd + 3 * planet.periodDays;
     expect(Math.abs(model.phaseOf(predicted))).toBeLessThan(1e-9);
+  });
+
+  it("counts a dip marked twice once", () => {
+    const model = new PlanetHuntModel();
+    model.addMark(4);
+    model.addMark(4.05);
+    expect(model.marks.length).toBe(2);
+    expect(model.distinctMarkCount()).toBe(1);
+    expect(model.markSpacing()).toBeNull();
+  });
+
+  it("reports a failed load, and Reset All or a retry loads the light curve again", async () => {
+    let online = false;
+    const model = new PlanetHuntModel((id) => (online ? loadLightCurve(id) : Promise.reject(new Error("offline"))));
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+    expect(model.loadFailedProperty.value).toBe(false);
+    await settle();
+    expect(model.loadFailedProperty.value).toBe(true);
+    model.retryLoad();
+    expect(model.loadFailedProperty.value).toBe(false);
+    await settle();
+    expect(model.loadFailedProperty.value).toBe(true);
+    online = true;
+    model.reset();
+    await loaded(model);
+    expect(model.loadFailedProperty.value).toBe(false);
   });
 
   it("a 2.4 % depth line around HD 189733 (0.75 R☉) means a planet of about 12.7 R⊕", async () => {

@@ -96,6 +96,7 @@ export class LightCurveScreenView extends ScreenView {
     const strings = stringManager.getLightCurveStrings();
     const common = stringManager.getCommonStrings();
     const units = stringManager.getUnitStrings();
+    const spokenUnits = StringManager.getInstance().getSpokenUnitStrings();
     const a11y = stringManager.getLightCurveA11yStrings();
     const bounds = this.layoutBounds;
 
@@ -349,6 +350,7 @@ export class LightCurveScreenView extends ScreenView {
       PLANET_RADIUS_RANGE,
       {
         unitsProperty: units.earthRadiiStringProperty,
+        spokenUnitsProperty: spokenUnits.earthRadiiStringProperty,
         logarithmic: true,
         significantFigures: LIGHT_CURVE_SCREEN_VIEW_SETTINGS.RADIUS_CONTROL_SIGNIFICANT_FIGURES,
         enabledRangeProperty: model.planetRadiusRangeProperty,
@@ -357,6 +359,7 @@ export class LightCurveScreenView extends ScreenView {
     );
     const distanceControl = createNumberControl(common.distanceStringProperty, model.distanceProperty, DISTANCE_RANGE, {
       unitsProperty: units.auStringProperty,
+      spokenUnitsProperty: spokenUnits.astronomicalUnitsStringProperty,
       logarithmic: true,
       significantFigures: LIGHT_CURVE_SCREEN_VIEW_SETTINGS.DISTANCE_CONTROL_SIGNIFICANT_FIGURES,
       enabledRangeProperty: model.distanceRangeProperty,
@@ -384,6 +387,7 @@ export class LightCurveScreenView extends ScreenView {
     const limbCheckbox = createCheckbox(model.limbDarkeningProperty, strings.limbDarkeningStringProperty);
     const noiseControl = createNumberControl(strings.noiseStringProperty, model.noiseProperty, NOISE_RANGE_PPM, {
       unitsProperty: units.ppmStringProperty,
+      spokenUnitsProperty: spokenUnits.partsPerMillionStringProperty,
       significantFigures: LIGHT_CURVE_SCREEN_VIEW_SETTINGS.NOISE_CONTROL_SIGNIFICANT_FIGURES,
       delta: LIGHT_CURVE_SCREEN_VIEW_SETTINGS.NOISE_CONTROL_DELTA,
       accessibleName: a11y.controls.noiseStringProperty,

@@ -13,7 +13,13 @@ import { PLANET_HUNT_SCREEN_VIEW_SETTINGS } from "../../TransitHunterConstants.j
  *  - Right: the star, the fold controls, and the reveal.
  */
 
-import { DerivedProperty, PatternStringProperty, StringProperty, type TReadOnlyProperty } from "scenerystack/axon";
+import {
+  DerivedProperty,
+  Multilink,
+  PatternStringProperty,
+  StringProperty,
+  type TReadOnlyProperty,
+} from "scenerystack/axon";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, Node, RichText, Text, VBox } from "scenerystack/scenery";
@@ -42,6 +48,7 @@ import { CONTROL_PANEL_WIDTH, FONTS, SCREEN_VIEW_MARGIN } from "../../TransitHun
 import { type Difficulty, HuntTarget } from "../model/HuntTarget.js";
 import { HUNT_DEPTH_RANGE, HUNT_PERIOD_RANGE, type PlanetHuntModel } from "../model/PlanetHuntModel.js";
 import { HuntChartNode } from "./HuntChartNode.js";
+import { describeMarks, describeSearchResult } from "./huntDescriptions.js";
 import { PeriodSearchNode } from "./PeriodSearchNode.js";
 import { PlanetHuntScreenSummaryContent } from "./PlanetHuntScreenSummaryContent.js";
 
@@ -81,6 +88,7 @@ export class PlanetHuntScreenView extends ScreenView {
     const strings = stringManager.getHuntStrings();
     const common = stringManager.getCommonStrings();
     const units = stringManager.getUnitStrings();
+    const spokenUnits = StringManager.getInstance().getSpokenUnitStrings();
     const a11y = stringManager.getHuntA11yStrings();
     const bounds = this.layoutBounds;
 
@@ -88,11 +96,37 @@ export class PlanetHuntScreenView extends ScreenView {
     this.chart = new HuntChartNode(model, CHART_WIDTH, CHART_HEIGHT);
     this.chart.left = bounds.minX + SCREEN_VIEW_MARGIN + PLANET_HUNT_SCREEN_VIEW_SETTINGS.LEFT_OFFSET;
     this.chart.top = bounds.minY + SCREEN_VIEW_MARGIN + PLANET_HUNT_SCREEN_VIEW_SETTINGS.TOP_OFFSET;
-    const searchNode = new PeriodSearchNode(model, CHART_WIDTH, CHART_HEIGHT);
+    const searchNode = new PeriodSearchNode(model, CHART_WIDTH, CHART_HEIGHT, () => foldCheckbox.focus());
     searchNode.translation = this.chart.translation;
     model.showSearchProperty.link((show) => {
       searchNode.visible = show;
       this.chart.visible = !show;
+    });
+
+    // Shown over the chart or the period search when the light curve could not be loaded.
+    const retryButton = createPushButton(strings.retryStringProperty, () => {
+      const focused = retryButton.isFocused();
+      model.retryLoad();
+      // The button hides while loading; keep the user's place on the control before it.
+      if (focused) {
+        searchCheckbox.focus();
+      }
+    });
+    const loadFailedNode = new VBox({
+      spacing: PLANET_HUNT_SCREEN_VIEW_SETTINGS.LOAD_FAILED_SPACING,
+      visibleProperty: model.loadFailedProperty,
+      children: [
+        new Text(strings.loadFailedStringProperty, {
+          font: FONTS.LABEL,
+          fill: TransitHunterColors.textColorProperty,
+          maxWidth: CHART_WIDTH,
+        }),
+        retryButton,
+      ],
+    });
+    loadFailedNode.boundsProperty.link(() => {
+      loadFailedNode.centerX = this.chart.x + CHART_WIDTH / 2;
+      loadFailedNode.centerY = this.chart.y + CHART_HEIGHT / 2;
     });
 
     // ── Measurements ──────────────────────────────────────────────────────────
@@ -100,19 +134,20 @@ export class PlanetHuntScreenView extends ScreenView {
       new RichText(stringProperty, { font: font, fill: TransitHunterColors.textColorProperty, lineWrap: PANEL_WIDTH });
     const marksTextProperty = new StringProperty("");
     const updateMarksText = (): void => {
-      const spacing = model.markSpacing();
-      marksTextProperty.value =
-        spacing === null
-          ? StringUtils.fillIn(strings.marksCountPatternStringProperty.value, { count: model.marks.length })
-          : StringUtils.fillIn(strings.marksSpacingPatternStringProperty.value, {
-              count: model.marks.length,
-              spacing: formatDays(spacing),
-            });
+      marksTextProperty.value = describeMarks(model, formatDays);
     };
     model.marks.addItemAddedListener(updateMarksText);
     model.marks.addItemRemovedListener(updateMarksText);
-    strings.marksCountPatternStringProperty.link(updateMarksText);
-    strings.marksSpacingPatternStringProperty.link(updateMarksText);
+    Multilink.multilink(
+      [
+        strings.marksCountPatternStringProperty,
+        strings.marksSpacingPatternStringProperty,
+        strings.marksIrregularPatternStringProperty,
+        units.daysStringProperty,
+        units.valueUnitsPatternStringProperty,
+      ],
+      updateMarksText,
+    );
     const useSpacingButton = createPushButton(
       strings.useSpacingStringProperty,
       () => model.useMarkSpacing(),
@@ -124,7 +159,7 @@ export class PlanetHuntScreenView extends ScreenView {
       PLANET_HUNT_SCREEN_VIEW_SETTINGS.CLEAR_MARKS_CREATE_PUSH_BUTTON_MAX_TEXT_WIDTH,
     );
     const updateMarkButtons = (): void => {
-      useSpacingButton.enabled = model.marks.length >= 2;
+      useSpacingButton.enabled = model.markSpacing() !== null;
       clearMarksButton.enabled = model.marks.length > 0;
     };
     model.marks.addItemAddedListener(updateMarkButtons);
@@ -358,6 +393,7 @@ export class PlanetHuntScreenView extends ScreenView {
     });
     const depthControl = createNumberControl(strings.depthStringProperty, model.depthProperty, HUNT_DEPTH_RANGE, {
       unitsProperty: units.percentStringProperty,
+      spokenUnitsProperty: spokenUnits.percentStringProperty,
       logarithmic: true,
       significantFigures: PLANET_HUNT_SCREEN_VIEW_SETTINGS.DEPTH_CONTROL_SIGNIFICANT_FIGURES,
       accessibleName: a11y.controls.depthStringProperty,
@@ -401,6 +437,7 @@ export class PlanetHuntScreenView extends ScreenView {
     this.children = [
       this.chart,
       searchNode,
+      loadFailedNode,
       measurementPanel,
       answerPanel,
       controlPanel,
@@ -408,11 +445,31 @@ export class PlanetHuntScreenView extends ScreenView {
       comboListParent,
     ];
 
+    // ── Spoken responses ──────────────────────────────────────────────────────
+    // The search's result, when it ends or when a finished search is shown again.
+    let announcedSearch: PlanetHuntModel["search"] = null;
+    const announceSearch = (): void => {
+      if (!model.showSearchProperty.value) {
+        announcedSearch = null;
+      } else if (model.search?.done && model.search !== announcedSearch) {
+        announcedSearch = model.search;
+        this.addAccessibleResponse(describeSearchResult(model));
+      }
+    };
+    model.searchChangedEmitter.addListener(announceSearch);
+    model.showSearchProperty.lazyLink(announceSearch);
+    model.loadFailedProperty.lazyLink((failed) => {
+      if (failed) {
+        this.addAccessibleResponse(strings.loadFailedStringProperty.value);
+      }
+    });
+
     this.addChild(
       new Node({
         pdomOrder: [
           targetComboBox,
           searchCheckbox,
+          retryButton,
           ...this.chart.buttons,
           searchNode.usePeakButton,
           useSpacingButton,

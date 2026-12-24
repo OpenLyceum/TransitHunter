@@ -486,6 +486,24 @@ export const PLANET_HUNT_MODEL_SETTINGS = {
   DEFAULT_DEPTH: 0.5,
 } as const;
 
+/** Settings for ephemerisFromMarks in common/model/lightCurveTools.ts. */
+export const MARK_EPHEMERIS_SETTINGS = {
+  /** Largest scatter of the marks about evenly spaced transits, as a fraction of the period. */
+  MAX_SCATTER: 0.05,
+  /** Most orbits tried between the two closest marks. */
+  MAX_ORBITS_BETWEEN_CLOSEST: 5,
+} as const;
+
+/** Settings for hunt/model/dipFinder.ts. */
+export const DIP_FINDER_SETTINGS = {
+  /** A point is in a dip when it is this many times the scatter of one point below normal. */
+  THRESHOLD_SIGMAS: 5,
+  /** Fewest low points that make a dip (count). */
+  MIN_POINTS: 3,
+  /** Low points further apart than this belong to different dips (data bins). */
+  MAX_GAP_BINS: 6,
+} as const;
+
 /** Settings for hunt/model/boxSearch.ts. */
 export const BOX_SEARCH_SETTINGS = {
   /** Shortest trial box spans at least this many cadence bins. */
@@ -529,6 +547,14 @@ export const HUNT_CHART_NODE_SETTINGS = {
   MIN_SPAN_DAYS: 0.3,
   /** Narrowest window, in days (unfolded) or hours (folded). */
   MIN_SPAN_HOURS: 3,
+  BUTTON_MAX_TEXT_WIDTH: 110, // px
+  /** Widest window the Next dip and Previous dip buttons show, days. */
+  DIP_WINDOW_DAYS: 2,
+  /** The brightness "at the middle" averages the points within this fraction of the window on each side. */
+  MIDDLE_HALF_WIDTH_FRACTION: 0.01,
+  WINDOW_TIME_DECIMALS: 2, // digits
+  BRIGHTNESS_DECIMALS: 3, // digits
+  FOLDED_BRIGHTNESS_DECIMALS: 4, // digits
   /** Folded charts open on ±this many hours (or the whole period if shorter). */
   FOLDED_HALF_WINDOW_HOURS: 30,
   /** Centred on the far side, the chart opens on ±this fraction of the period, which leaves out the transit. */
@@ -602,6 +628,7 @@ export const PLANET_HUNT_SCREEN_VIEW_SETTINGS = {
   STAR_RADIUS_SUN_FORMAT_SIGNIFICANT_DIGITS: 3, // digits
   LINE_DIGITS: 2, // digits
   FOLD_ON_IT_CREATE_PUSH_BUTTON_MAX_TEXT_WIDTH: 60, // px
+  LOAD_FAILED_SPACING: 10, // px
 
   LEFT_OFFSET: 60, // px
   TOP_OFFSET: 8, // px
@@ -913,7 +940,7 @@ export const PLANET_HUNT_SCREEN_SUMMARY_CONTENT_SETTINGS = {
   DETAILS_DIGITS: 4, // digits
   DETAILS_DIGITS_SEGMENT_2: 2, // digits
 
-  UPDATE_MARKS_SPACING: 4, // px
+  MARKS_SPACING_DIGITS: 4, // digits
 } as const;
 
 /** Layout lengths in px; precision values count digits; factors are dimensionless. */

@@ -13,6 +13,7 @@ import { ScreenSummaryContent } from "scenerystack/sim";
 import { formatSignificant, toPlainText } from "../../common/view/chartUtils.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import type { PlanetHuntModel } from "../model/PlanetHuntModel.js";
+import { describeMarksSpoken, describeSearchResult } from "./huntDescriptions.js";
 
 export class PlanetHuntScreenSummaryContent extends ScreenSummaryContent {
   public constructor(model: PlanetHuntModel) {
@@ -23,20 +24,18 @@ export class PlanetHuntScreenSummaryContent extends ScreenSummaryContent {
 
     const marksProperty = new StringProperty("");
     const updateMarks = (): void => {
-      const spacing = model.markSpacing();
-      marksProperty.value =
-        spacing === null
-          ? StringUtils.fillIn(strings.marksCountPatternStringProperty.value, { count: model.marks.length })
-          : StringUtils.fillIn(strings.marksSpacingPatternStringProperty.value, {
-              count: model.marks.length,
-              spacing: plain(spacing, PLANET_HUNT_SCREEN_SUMMARY_CONTENT_SETTINGS.UPDATE_MARKS_SPACING),
-            });
+      marksProperty.value = describeMarksSpoken(model);
     };
     model.marks.addItemAddedListener(updateMarks);
     model.marks.addItemRemovedListener(updateMarks);
-    // Both patterns: on a language change the count pattern updates before the spacing one.
+    // Every pattern: on a language change they update one after the other.
     Multilink.multilink(
-      [strings.marksCountPatternStringProperty, strings.marksSpacingPatternStringProperty],
+      [
+        strings.marksCountPatternStringProperty,
+        strings.marksSpacingPatternStringProperty,
+        strings.marksIrregularPatternStringProperty,
+        stringManager.getUnitStrings().daysStringProperty,
+      ],
       updateMarks,
     );
 
@@ -51,16 +50,7 @@ export class PlanetHuntScreenSummaryContent extends ScreenSummaryContent {
           percent: Math.floor(100 * search.progress),
         });
       } else {
-        const index = search.peakIndex();
-        searchProperty.value =
-          index < 0
-            ? ""
-            : StringUtils.fillIn(a11y.searchDonePatternStringProperty.value, {
-                period: plain(
-                  search.fitAt(index).period,
-                  PLANET_HUNT_SCREEN_SUMMARY_CONTENT_SETTINGS.PERIOD_PLAIN_DIGITS,
-                ),
-              });
+        searchProperty.value = describeSearchResult(model);
       }
     };
     model.searchChangedEmitter.addListener(updateSearch);
@@ -94,8 +84,15 @@ export class PlanetHuntScreenSummaryContent extends ScreenSummaryContent {
       playAreaContent: a11y.screenSummary.playAreaStringProperty,
       controlAreaContent: a11y.screenSummary.controlAreaStringProperty,
       currentDetailsContent: new DerivedProperty(
-        [model.lightCurveProperty, details, a11y.loadingStringProperty],
-        (curve, text: string, loading: string) => (curve ? text : loading),
+        [
+          model.lightCurveProperty,
+          model.loadFailedProperty,
+          details,
+          a11y.loadingStringProperty,
+          strings.loadFailedStringProperty,
+        ],
+        (curve, loadFailed, text: string, loading: string, failed: string) =>
+          curve ? text : loadFailed ? failed : loading,
       ),
       interactionHintContent: a11y.screenSummary.interactionHintStringProperty,
     });

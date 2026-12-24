@@ -134,14 +134,19 @@
   "hunt": {
     "foldedAxis": "Heures depuis le transit prévu",
     "loading": "Chargement de la courbe de lumière…",
+    "loadFailed": "La courbe de lumière n'a pas pu être chargée. Vérifie la connexion et réessaie.",
+    "retry": "Réessayer",
     "depthLine": "ligne de profondeur",
     "showAll": "Tout afficher",
+    "previousDip": "Baisse précédente",
+    "nextDip": "Baisse suivante",
     "markMiddle": "Marquer le milieu",
     "chartHint": "Clique sur une baisse pour la marquer. Fais glisser pour te déplacer ; molette pour zoomer.",
     "foldedHint": "Replié : chaque point est placé selon le temps écoulé depuis le dernier transit prévu. En jaune : les moyennes.",
     "measurementsTitle": "Tes mesures",
     "marksCountPattern": "Baisses marquées : {{count}}. Marque au moins deux baisses.",
     "marksSpacingPattern": "Baisses marquées : {{count}} ; elles reviennent tous les {{spacing}} (en comptant les baisses perdues dans les trous).",
+    "marksIrregularPattern": "Baisses marquées : {{count}}. Aucune période unique ne correspond à leurs écarts ; vérifie les marques.",
     "useSpacing": "Utiliser comme période",
     "clearMarks": "Effacer les marques",
     "radiusPattern": "Profondeur {{depth}} % → rayon de la planète ≈ {{earth}} = {{jupiter}}",
@@ -212,6 +217,15 @@
     "stellarWobbleNote": "<i>Tu peux mesurer cette oscillation toi-même dans l'Observatoire de Valse stellaire.</i>"
   },
   "a11y": {
+    "common": {
+      "units": {
+        "earthRadii": "rayons terrestres",
+        "astronomicalUnits": "unités astronomiques",
+        "partsPerMillion": "parties par million",
+        "degrees": "degrés",
+        "percent": "pour cent"
+      }
+    },
     "dimming": {
       "screenSummary": {
         "playArea": "La zone de jeu montre une planète en orbite autour de son étoile de deux façons : vue de côté, et vue depuis la Terre, agrandie. Un graphique trace la luminosité apparente de l'étoile au cours du temps.",
@@ -275,8 +289,8 @@
     "hunt": {
       "screenSummary": {
         "playArea": "La zone de jeu montre une vraie courbe de lumière de l'étoile choisie, prise par le télescope spatial Kepler ou TESS, qui peut être repliée sur une période d'essai, tes mesures et, une fois révélées, les planètes trouvées par les astronomes.",
-        "controlArea": "La zone de contrôle contient un sélecteur d'étoile, une case pour chercher les périodes, des boutons pour zoomer, se déplacer et marquer les baisses, un bouton pour replier sur la baisse la plus forte trouvée, des curseurs pour la période d'essai, le décalage du repli et la ligne de profondeur, des cases pour replier, centrer le repli sur l'autre côté de l'orbite et révéler la réponse, un bouton d'explication et un bouton Tout réinitialiser.",
-        "interactionHint": "Zoome jusqu'à voir une baisse, marque-la avec Marquer le milieu, marques-en une autre, puis utilise leur écart comme période et replie."
+        "controlArea": "La zone de contrôle contient un sélecteur d'étoile, une case pour chercher les périodes, des boutons pour zoomer, se déplacer, aller à la baisse suivante ou précédente et marquer les baisses, un bouton pour replier sur la baisse la plus forte trouvée, des curseurs pour la période d'essai, le décalage du repli et la ligne de profondeur, des cases pour replier, centrer le repli sur l'autre côté de l'orbite et révéler la réponse, un bouton d'explication et un bouton Tout réinitialiser.",
+        "interactionHint": "Appuie sur Baisse suivante pour centrer une baisse, puis sur Marquer le milieu. Marques-en une autre, puis utilise leur écart comme période et replie. Si aucune baisse ne ressort, cherche les périodes."
       },
       "currentDetailsPattern": "{{star}} : {{days}} jours de données {{mission}}. {{marks}} {{search}} Période d'essai {{period}} jours ; la courbe est {{folded}}. Ligne de profondeur {{depth}} pour cent, soit une planète de {{radius}} rayons terrestres.",
       "folded": "repliée",
@@ -299,7 +313,15 @@
         "usePeak": "Replier sur la baisse la plus forte trouvée par la recherche"
       },
       "searchRunningPattern": "La recherche des périodes est faite à {{percent}} pour cent.",
-      "searchDonePattern": "La baisse la plus forte trouvée par la recherche revient tous les {{period}} jours."
+      "searchDonePattern": "La baisse la plus forte trouvée par la recherche revient tous les {{period}} jours.",
+      "responses": {
+        "windowPattern": "Jours {{min}} à {{max}} affichés. Au milieu, jour {{middle}} : {{brightness}}. Point le plus bas : {{lowest}} au jour {{lowestTime}}.",
+        "foldedWindowPattern": "{{axis}} : {{min}} à {{max}}. Moyenne au milieu : {{brightness}}. Moyenne la plus basse : {{lowest}} à l'heure {{lowestTime}}.",
+        "emptyWindowPattern": "De {{min}} à {{max}} : aucune donnée ici.",
+        "brightnessPattern": "luminosité {{percent}} pour cent",
+        "noData": "aucune donnée",
+        "dipMarkedPattern": "Baisse marquée au jour {{day}}, {{brightness}}. {{marks}}"
+      }
     },
     "composition": {
       "screenSummary": {

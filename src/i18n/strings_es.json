@@ -134,14 +134,19 @@
   "hunt": {
     "foldedAxis": "Horas desde el tránsito previsto",
     "loading": "Cargando la curva de luz…",
+    "loadFailed": "No se pudo cargar la curva de luz. Comprueba la conexión e inténtalo de nuevo.",
+    "retry": "Reintentar",
     "depthLine": "línea de profundidad",
     "showAll": "Mostrar todo",
+    "previousDip": "Caída anterior",
+    "nextDip": "Caída siguiente",
     "markMiddle": "Marcar el centro",
     "chartHint": "Haz clic en una caída para marcarla. Arrastra para moverte; rueda para ampliar.",
     "foldedHint": "Plegado: cada punto se coloca según el tiempo desde el último tránsito previsto. En amarillo: los promedios.",
     "measurementsTitle": "Tus mediciones",
     "marksCountPattern": "Caídas marcadas: {{count}}. Marca al menos dos caídas.",
     "marksSpacingPattern": "Caídas marcadas: {{count}}; se repiten cada {{spacing}} (contando las caídas perdidas en huecos).",
+    "marksIrregularPattern": "Caídas marcadas: {{count}}. Ningún período único encaja con su separación; revisa las marcas.",
     "useSpacing": "Usar como período",
     "clearMarks": "Borrar marcas",
     "radiusPattern": "Profundidad {{depth}} % → radio del planeta ≈ {{earth}} = {{jupiter}}",
@@ -212,6 +217,15 @@
     "stellarWobbleNote": "<i>Puedes medir este bamboleo tú mismo en el Observatorio de Bamboleo estelar.</i>"
   },
   "a11y": {
+    "common": {
+      "units": {
+        "earthRadii": "radios terrestres",
+        "astronomicalUnits": "unidades astronómicas",
+        "partsPerMillion": "partes por millón",
+        "degrees": "grados",
+        "percent": "por ciento"
+      }
+    },
     "dimming": {
       "screenSummary": {
         "playArea": "El área de juego muestra un planeta orbitando su estrella de dos maneras: visto de lado y visto desde la Tierra, ampliado. Un gráfico traza qué tan brillante se ve la estrella con el tiempo.",
@@ -275,8 +289,8 @@
     "hunt": {
       "screenSummary": {
         "playArea": "El área de juego muestra una curva de luz real de la estrella elegida, del telescopio espacial Kepler o TESS, que puede plegarse con un período de prueba, tus mediciones y, una vez reveladas, los planetas que encontraron los astrónomos.",
-        "controlArea": "El área de control tiene un selector de estrella, una casilla para buscar períodos, botones para ampliar, desplazarse y marcar caídas, un botón para plegar en la caída más fuerte encontrada, deslizadores para el período de prueba, el desplazamiento del plegado y la línea de profundidad, casillas para plegar, centrar el plegado en el otro lado de la órbita y revelar la respuesta, un botón de explicación y un botón Restablecer todo.",
-        "interactionHint": "Amplía hasta ver una caída, márcala con Marcar el centro, marca otra, luego usa su separación como período y pliega."
+        "controlArea": "El área de control tiene un selector de estrella, una casilla para buscar períodos, botones para ampliar, desplazarse, ir a la caída siguiente o anterior y marcar caídas, un botón para plegar en la caída más fuerte encontrada, deslizadores para el período de prueba, el desplazamiento del plegado y la línea de profundidad, casillas para plegar, centrar el plegado en el otro lado de la órbita y revelar la respuesta, un botón de explicación y un botón Restablecer todo.",
+        "interactionHint": "Pulsa Caída siguiente para centrar una caída y luego Marcar el centro. Marca otra, luego usa su separación como período y pliega. Si ninguna caída destaca, busca períodos."
       },
       "currentDetailsPattern": "{{star}}: {{days}} días de datos de {{mission}}. {{marks}} {{search}} Período de prueba {{period}} días; la curva está {{folded}}. Línea de profundidad {{depth}} por ciento, es decir, un planeta de {{radius}} radios terrestres.",
       "folded": "plegada",
@@ -299,7 +313,15 @@
         "usePeak": "Plegar en la caída más fuerte que encontró la búsqueda"
       },
       "searchRunningPattern": "La búsqueda de períodos va por el {{percent}} por ciento.",
-      "searchDonePattern": "La caída más fuerte que encontró la búsqueda se repite cada {{period}} días."
+      "searchDonePattern": "La caída más fuerte que encontró la búsqueda se repite cada {{period}} días.",
+      "responses": {
+        "windowPattern": "Se muestran los días {{min}} a {{max}}. En el centro, día {{middle}}: {{brightness}}. Punto más bajo: {{lowest}} en el día {{lowestTime}}.",
+        "foldedWindowPattern": "{{axis}}: {{min}} a {{max}}. Promedio en el centro: {{brightness}}. Promedio más bajo: {{lowest}} en la hora {{lowestTime}}.",
+        "emptyWindowPattern": "De {{min}} a {{max}}: no hay datos aquí.",
+        "brightnessPattern": "brillo {{percent}} por ciento",
+        "noData": "sin datos",
+        "dipMarkedPattern": "Caída marcada en el día {{day}}, {{brightness}}. {{marks}}"
+      }
     },
     "composition": {
       "screenSummary": {

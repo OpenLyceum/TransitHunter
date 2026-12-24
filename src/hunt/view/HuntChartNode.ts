@@ -10,6 +10,10 @@ import { HUNT_CHART_NODE_SETTINGS } from "../../TransitHunterConstants.js";
  * the plot, or with the buttons below it (adapted from StellarWobble's
  * Observatory chart). A click (a press that does not move) marks a dip; so does
  * the "Mark the middle" button, for keyboard users, at the dashed centre line.
+ * "Next dip" and "Previous dip" centre the dips that stand out (hunt/model/dipFinder).
+ *
+ * The window, the brightness at its middle and its lowest point are described in a
+ * paragraph for screen readers, and announced when a button changes the window.
  *
  * Folded, a draggable horizontal line sets the depth of the dip. With the
  * answer revealed, the unfolded chart shows where the archive predicts each
@@ -25,10 +29,11 @@ import { HUNT_CHART_NODE_SETTINGS } from "../../TransitHunterConstants.js";
  * zoom/pan in timeWindow; binning in common/model/lightCurveTools.
  */
 
-import { DerivedProperty, Multilink, Property } from "scenerystack/axon";
+import { DerivedProperty, Multilink, Property, StringProperty } from "scenerystack/axon";
 import { LinePlot } from "scenerystack/bamboo";
 import { Range, Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
+import { StringUtils } from "scenerystack/phetcommon";
 import {
   DragListener,
   HBox,
@@ -43,13 +48,16 @@ import {
 } from "scenerystack/scenery";
 import { ZoomButton } from "scenerystack/scenery-phet";
 import { ArrowButton, TextPushButton } from "scenerystack/sun";
+import { Utterance } from "scenerystack/utterance-queue";
 import { binPoints } from "../../common/model/lightCurveTools.js";
 import { FLAT_PANEL_PUSH_BUTTON_OPTIONS, LIGHT_SURFACE_TEXT_FILL } from "../../common/TransitHunterButtonOptions.js";
 import { ChartFrameNode } from "../../common/view/ChartFrameNode.js";
+import { formatTickValue, toPlainText } from "../../common/view/chartUtils.js";
 import { linkUntilDisposed } from "../../common/view/linkUntilDisposed.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import TransitHunterColors from "../../TransitHunterColors.js";
 import { FONTS, KEY_HOLD_DELAY_MS, KEY_HOLD_INTERVAL_MS } from "../../TransitHunterConstants.js";
+import { findDips } from "../model/dipFinder.js";
 import {
   clippedBrightnessRange,
   foldedFullRangeHours,
@@ -58,10 +66,12 @@ import {
   revealTransitIndexRange,
   unfoldedFullRangeDays,
   windowBrightnessRange,
+  windowLevels,
 } from "../model/huntChartMath.js";
 import { HUNT_DEPTH_RANGE, type PlanetHuntModel } from "../model/PlanetHuntModel.js";
+import { describeMarksSpoken } from "./huntDescriptions.js";
 import { PointCloudNode } from "./PointCloudNode.js";
-import { panTimeWindow, zoomTimeWindow } from "./timeWindow.js";
+import { centredTimeWindow, panTimeWindow, zoomTimeWindow } from "./timeWindow.js";
 
 /** Narrowest window, in days (unfolded) or hours (folded). */
 const MIN_SPAN_DAYS: number = HUNT_CHART_NODE_SETTINGS.MIN_SPAN_DAYS;
@@ -78,6 +88,9 @@ const BUTTON_SCROLL_FRACTION: number = HUNT_CHART_NODE_SETTINGS.BUTTON_SCROLL_FR
 const WHEEL_ZOOM_PER_PIXEL: number = HUNT_CHART_NODE_SETTINGS.WHEEL_ZOOM_PER_PIXEL;
 const PIXELS_PER_WHEEL_LINE: number = HUNT_CHART_NODE_SETTINGS.PIXELS_PER_WHEEL_LINE;
 const BUTTON_SIZE: number = HUNT_CHART_NODE_SETTINGS.BUTTON_SIZE;
+
+/** A dip closer than this to the middle of the window is the one already shown, days. */
+const SAME_TIME_DAYS = 1e-3;
 
 /** A press that moves less than this (px) is a click, which marks a dip. */
 const CLICK_TOLERANCE: number = HUNT_CHART_NODE_SETTINGS.CLICK_TOLERANCE;
@@ -231,6 +244,73 @@ export class HuntChartNode extends Node {
     };
     const shownRange = (): Range => this.windowProperty.value ?? fullRange();
 
+    // ── Description of the window ─────────────────────────────────────────────
+    const responses = a11y.responses;
+    const windowDescriptionProperty = new StringProperty("");
+    // The element keeps this node's place in the PDOM while the paragraph is empty (nothing loaded).
+    this.tagName = "div";
+    this.accessibleParagraph = windowDescriptionProperty;
+    const spoken = (value: number, decimals: number): string => toPlainText(formatTickValue(value, decimals));
+    const spokenTime = (time: number): string => spoken(time, HUNT_CHART_NODE_SETTINGS.WINDOW_TIME_DECIMALS);
+    const spokenBrightness = (value: number | null): string =>
+      value === null
+        ? responses.noDataStringProperty.value
+        : StringUtils.fillIn(responses.brightnessPatternStringProperty.value, {
+            percent: spoken(
+              value,
+              model.foldProperty.value
+                ? HUNT_CHART_NODE_SETTINGS.FOLDED_BRIGHTNESS_DECIMALS
+                : HUNT_CHART_NODE_SETTINGS.BRIGHTNESS_DECIMALS,
+            ),
+          });
+    /** The points drawn as a curve to follow: the measurements, or the averages when folded. */
+    const shownLevels = (): ReturnType<typeof windowLevels> => {
+      const range = shownRange();
+      const curve = model.lightCurveProperty.value;
+      const halfWidth = HUNT_CHART_NODE_SETTINGS.MIDDLE_HALF_WIDTH_FRACTION * range.getLength();
+      if (!curve) {
+        return { middle: null, lowest: null };
+      }
+      return model.foldProperty.value
+        ? windowLevels(
+            averages.dataSet.map((bin) => bin?.x ?? 0),
+            averages.dataSet.map((bin) => bin?.y ?? 0),
+            range,
+            halfWidth,
+          )
+        : windowLevels(curve.times, percent, range, Math.max(halfWidth, curve.file.step));
+    };
+    const updateDescription = (): void => {
+      if (!model.lightCurveProperty.value) {
+        windowDescriptionProperty.value = "";
+        return;
+      }
+      const range = shownRange();
+      const { middle, lowest } = shownLevels();
+      const pattern = model.foldProperty.value
+        ? responses.foldedWindowPatternStringProperty
+        : responses.windowPatternStringProperty;
+      windowDescriptionProperty.value = StringUtils.fillIn(
+        lowest ? pattern.value : responses.emptyWindowPatternStringProperty.value,
+        {
+          axis: xAxisLabelProperty.value,
+          min: spokenTime(range.min),
+          max: spokenTime(range.max),
+          middle: spokenTime(range.getCenter()),
+          brightness: spokenBrightness(middle),
+          lowest: spokenBrightness(lowest ? lowest.y : null),
+          lowestTime: spokenTime(lowest ? lowest.x : 0),
+        },
+      );
+    };
+    // One utterance, so quick presses replace each other instead of queueing.
+    const utterance = new Utterance();
+    const respond = (text: string): void => {
+      utterance.alert = text;
+      this.addAccessibleResponse(utterance);
+    };
+    const respondWindow = (): void => respond(windowDescriptionProperty.value);
+
     const updateYRange = (): void => {
       const curve = model.lightCurveProperty.value;
       if (!curve) {
@@ -242,7 +322,7 @@ export class HuntChartNode extends Node {
 
     const update = (): void => {
       const curve = model.lightCurveProperty.value;
-      loading.visible = !curve;
+      loading.visible = !(curve || model.loadFailedProperty.value);
       points.visible = !!curve;
       const fold = model.foldProperty.value;
       const farSide = fold && model.farSideProperty.value;
@@ -258,6 +338,9 @@ export class HuntChartNode extends Node {
         averages.setDataSet([]);
         marksPath.shape = null;
         revealLayer.children = [];
+        centreLine.visible = false;
+        depthLine.visible = false;
+        updateDescription();
         return;
       }
 
@@ -318,11 +401,13 @@ export class HuntChartNode extends Node {
         });
       }
       revealLayer.children = revealed;
+      updateDescription();
     };
 
     const multilink = Multilink.multilinkAny(
       [
         model.lightCurveProperty,
+        model.loadFailedProperty,
         model.foldProperty,
         model.farSideProperty,
         model.periodProperty,
@@ -333,7 +418,22 @@ export class HuntChartNode extends Node {
       ],
       update,
     );
+    const descriptionLink = Multilink.multilinkAny(
+      [
+        xAxisLabelProperty,
+        responses.windowPatternStringProperty,
+        responses.foldedWindowPatternStringProperty,
+        responses.emptyWindowPatternStringProperty,
+        responses.brightnessPatternStringProperty,
+        responses.noDataStringProperty,
+      ],
+      updateDescription,
+    );
+    /** Mid-times of the dips that stand out in the current light curve, days. */
+    const dipsProperty = new Property<readonly number[]>([]);
     const onCurve = (): void => {
+      const curve = model.lightCurveProperty.value;
+      dipsProperty.value = curve ? findDips(curve) : [];
       this.windowProperty.value = null;
       updateYRange();
       update();
@@ -377,6 +477,34 @@ export class HuntChartNode extends Node {
     const markAt = (time: number): void => {
       if (!model.foldProperty.value && model.lightCurveProperty.value) {
         model.addMark(time);
+        const curve = model.lightCurveProperty.value;
+        const { middle } = windowLevels(curve.times, percent, new Range(time, time), curve.file.step);
+        respond(
+          StringUtils.fillIn(responses.dipMarkedPatternStringProperty.value, {
+            day: spokenTime(time),
+            brightness: spokenBrightness(middle),
+            marks: describeMarksSpoken(model),
+          }),
+        );
+      }
+    };
+    /** The nearest dip after (or before) the middle of the window; from the start (or end) when all is shown. */
+    const neighbourDip = (direction: 1 | -1): number | undefined => {
+      const dips = dipsProperty.value;
+      const window = this.windowProperty.value;
+      if (direction > 0) {
+        const from = window ? window.getCenter() + SAME_TIME_DAYS : Number.NEGATIVE_INFINITY;
+        return dips.find((time) => time > from);
+      }
+      const from = window ? window.getCenter() - SAME_TIME_DAYS : Number.POSITIVE_INFINITY;
+      return dips.findLast((time) => time < from);
+    };
+    const showDip = (direction: 1 | -1): void => {
+      const time = neighbourDip(direction);
+      if (time !== undefined) {
+        const span = Math.min(shownRange().getLength(), HUNT_CHART_NODE_SETTINGS.DIP_WINDOW_DAYS);
+        this.windowProperty.value = centredTimeWindow(time, span, fullRange());
+        respondWindow();
       }
     };
 
@@ -430,13 +558,16 @@ export class HuntChartNode extends Node {
         ...FLAT_PANEL_PUSH_BUTTON_OPTIONS,
         font: FONTS.LABEL,
         textFill: LIGHT_SURFACE_TEXT_FILL,
-        maxTextWidth: 150,
+        maxTextWidth: HUNT_CHART_NODE_SETTINGS.BUTTON_MAX_TEXT_WIDTH,
         minHeight: BUTTON_SIZE,
         listener: listener,
       });
     const scrollEarlierButton = new ArrowButton(
       "left",
-      () => scroll(-BUTTON_SCROLL_FRACTION * shownRange().getLength()),
+      () => {
+        scroll(-BUTTON_SCROLL_FRACTION * shownRange().getLength());
+        respondWindow();
+      },
       {
         ...buttonOptions,
         arrowHeight: 12,
@@ -446,7 +577,10 @@ export class HuntChartNode extends Node {
     );
     const scrollLaterButton = new ArrowButton(
       "right",
-      () => scroll(BUTTON_SCROLL_FRACTION * shownRange().getLength()),
+      () => {
+        scroll(BUTTON_SCROLL_FRACTION * shownRange().getLength());
+        respondWindow();
+      },
       {
         ...buttonOptions,
         arrowHeight: 12,
@@ -458,18 +592,29 @@ export class HuntChartNode extends Node {
       ...buttonOptions,
       in: false,
       magnifyingGlassOptions: { glassRadius: 7 },
-      listener: () => zoom(1 / BUTTON_ZOOM_FACTOR),
+      listener: () => {
+        zoom(1 / BUTTON_ZOOM_FACTOR);
+        respondWindow();
+      },
       accessibleName: a11y.controls.zoomOutStringProperty,
     });
     const zoomInButton = new ZoomButton({
       ...buttonOptions,
       in: true,
       magnifyingGlassOptions: { glassRadius: 7 },
-      listener: () => zoom(BUTTON_ZOOM_FACTOR),
+      listener: () => {
+        zoom(BUTTON_ZOOM_FACTOR);
+        respondWindow();
+      },
       accessibleName: a11y.controls.zoomInStringProperty,
     });
+    const previousDipButton = textButton(strings.previousDipStringProperty, () => showDip(-1));
+    previousDipButton.accessibleName = strings.previousDipStringProperty;
+    const nextDipButton = textButton(strings.nextDipStringProperty, () => showDip(1));
+    nextDipButton.accessibleName = strings.nextDipStringProperty;
     const showAllButton = textButton(strings.showAllStringProperty, () => {
       this.windowProperty.value = null;
+      respondWindow();
     });
     showAllButton.accessibleName = a11y.controls.showAllStringProperty;
     const markMiddleButton = textButton(strings.markMiddleStringProperty, () => markAt(shownRange().getCenter()));
@@ -494,6 +639,8 @@ export class HuntChartNode extends Node {
             zoomOutButton,
             zoomInButton,
             scrollLaterButton,
+            previousDipButton,
+            nextDipButton,
             showAllButton,
             markMiddleButton,
           ],
@@ -510,12 +657,14 @@ export class HuntChartNode extends Node {
       zoomOutButton,
       zoomInButton,
       scrollLaterButton,
+      previousDipButton,
+      nextDipButton,
       showAllButton,
       markMiddleButton,
     ];
 
     const enabledLink = Multilink.multilink(
-      [model.foldProperty, this.windowProperty, model.lightCurveProperty, model.periodProperty],
+      [model.foldProperty, this.windowProperty, model.lightCurveProperty, model.periodProperty, dipsProperty],
       (fold, window) => {
         const full = fullRange();
         const shown = window ?? full;
@@ -525,6 +674,8 @@ export class HuntChartNode extends Node {
         scrollEarlierButton.enabled = window !== null && window.min > full.min;
         scrollLaterButton.enabled = window !== null && window.max < full.max;
         markMiddleButton.enabled = !fold;
+        previousDipButton.enabled = !fold && neighbourDip(-1) !== undefined;
+        nextDipButton.enabled = !fold && neighbourDip(1) !== undefined;
       },
     );
 
@@ -535,6 +686,7 @@ export class HuntChartNode extends Node {
       depthLine.removeInputListener(depthDragListener.keyboardDragListener);
       depthDragListener.dispose();
       multilink.dispose();
+      descriptionLink.dispose();
       enabledLink.dispose();
       model.lightCurveProperty.unlink(onCurve);
       model.foldProperty.unlink(onFold);

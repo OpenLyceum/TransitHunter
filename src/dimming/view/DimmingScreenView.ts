@@ -76,6 +76,7 @@ export class DimmingScreenView extends ScreenView {
     const strings = stringManager.getDimmingStrings();
     const common = stringManager.getCommonStrings();
     const units = stringManager.getUnitStrings();
+    const spokenUnits = StringManager.getInstance().getSpokenUnitStrings();
     const a11y = stringManager.getDimmingA11yStrings();
     const bounds = this.layoutBounds;
 
@@ -201,6 +202,7 @@ export class DimmingScreenView extends ScreenView {
       PLANET_RADIUS_RANGE,
       {
         unitsProperty: units.earthRadiiStringProperty,
+        spokenUnitsProperty: spokenUnits.earthRadiiStringProperty,
         logarithmic: true,
         significantFigures: DIMMING_SCREEN_VIEW_SETTINGS.CUSTOM_RADIUS_CONTROL_SIGNIFICANT_FIGURES,
         enabledRangeProperty: model.customRadiusRangeProperty,

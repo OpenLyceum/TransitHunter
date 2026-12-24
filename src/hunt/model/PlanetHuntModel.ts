@@ -12,7 +12,8 @@ import { PLANET_HUNT_MODEL_SETTINGS } from "../../TransitHunterConstants.js";
  * after the transit, where a hot Jupiter's eclipse behind its star shows.
  *
  * Light curves load on demand. While one loads `lightCurveProperty` is null;
- * a slow load that finishes after the user has picked another star is ignored.
+ * a slow load that finishes after the user has picked another star is ignored. A
+ * load that fails sets `loadFailedProperty`; retryLoad() or Reset All tries again.
  * The period search runs in chunks in step(), so a long Kepler light curve does
  * not freeze the sim; its result is kept until the star changes.
  */
@@ -31,7 +32,7 @@ import {
 import { Range } from "scenerystack/dot";
 import type { TModel } from "scenerystack/joist";
 import { type ArchivePlanet, archivePlanet } from "../../common/model/archive.js";
-import { type Ephemeris, ephemerisFromMarks, foldedPhase } from "../../common/model/lightCurveTools.js";
+import { distinctMarks, type Ephemeris, ephemerisFromMarks, foldedPhase } from "../../common/model/lightCurveTools.js";
 import { radiusFromDepth } from "../../common/model/transitPhysics.js";
 import { EARTH_RADII_PER_JUPITER, EARTH_RADIUS_M, SUN_RADIUS_M } from "../../TransitHunterConstants.js";
 import { BoxSearch } from "./boxSearch.js";
@@ -73,6 +74,10 @@ export class PlanetHuntModel implements TModel {
 
   /** The selected star's light curve, or null while it loads. */
   public readonly lightCurveProperty = new Property<LightCurve | null>(null);
+
+  private readonly _loadFailedProperty = new BooleanProperty(false);
+  /** Whether the selected star's light curve could not be loaded (a network failure). */
+  public readonly loadFailedProperty: TReadOnlyProperty<boolean> = this._loadFailedProperty;
 
   /** Trial period, days. */
   public readonly periodProperty = new NumberProperty(DEFAULT_PERIOD, { range: HUNT_PERIOD_RANGE });
@@ -117,8 +122,11 @@ export class PlanetHuntModel implements TModel {
   private boxSearch: BoxSearch | null = null;
 
   private loadToken = 0;
+  private readonly loadCurve: (id: string) => Promise<LightCurve>;
 
-  public constructor() {
+  /** @param loadCurve - loads a light curve by target id (tests supply their own) */
+  public constructor(loadCurve: (id: string) => Promise<LightCurve> = loadLightCurve) {
+    this.loadCurve = loadCurve;
     this.planetsProperty = new DerivedProperty([this.lightCurveProperty], (curve) =>
       curve ? curve.file.planets.map(archivePlanet) : [],
     );
@@ -161,14 +169,19 @@ export class PlanetHuntModel implements TModel {
     this.marks.push(time);
   }
 
-  /** The period and reference time the marks imply, allowing for missed dips (null with fewer than two). */
+  /** The period and reference time the marks imply, allowing for missed dips (null if there is none). */
   public markEphemeris(): Ephemeris | null {
     return ephemerisFromMarks([...this.marks], MIN_MARK_SEPARATION);
   }
 
+  /** Number of different dips marked (a dip marked twice counts once). */
+  public distinctMarkCount(): number {
+    return distinctMarks([...this.marks], MIN_MARK_SEPARATION).length;
+  }
+
   /**
-   * Period the marks imply, days (null with fewer than two distinct marks). Dips
-   * missed between the marks (in a data gap) are allowed for: see {@link ephemerisFromMarks}.
+   * Period the marks imply, days (null with fewer than two distinct marks, or when
+   * no period fits them). Dips missed between the marks (in a data gap) are allowed for: see {@link ephemerisFromMarks}.
    */
   public markSpacing(): number | null {
     return this.markEphemeris()?.period ?? null;
@@ -183,13 +196,13 @@ export class PlanetHuntModel implements TModel {
     this.setEphemeris(ephemeris.period, ephemeris.referenceTime);
   }
 
-  /** The archive's period and reference time for a planet of the selected star, in the sim's terms. */
+  /** Folds on a planet of the selected star with the archive's period and transit time. */
   public useArchiveEphemeris(planet: ArchivePlanet): void {
     const curve = this.lightCurveProperty.value;
     if (!curve) {
       return;
     }
-    this.setEphemeris(planet.periodDays, planet.transitMidBjd - curve.zeroBjd);
+    this.foldOnTransit(planet.periodDays, planet.transitMidBjd - curve.zeroBjd);
   }
 
   /** The period search, or null before it has started. */
@@ -226,7 +239,12 @@ export class PlanetHuntModel implements TModel {
       return;
     }
     const fit = search.refinePeak(index);
-    this.setEphemeris(fit.period, fit.epoch);
+    this.foldOnTransit(fit.period, fit.epoch);
+  }
+
+  /** Shows the light curve folded on this period, centred on the transit. */
+  private foldOnTransit(period: number, referenceTime: number): void {
+    this.setEphemeris(period, referenceTime);
     this.farSideProperty.value = false;
     this.foldProperty.value = true;
     this.showSearchProperty.value = false;
@@ -241,21 +259,28 @@ export class PlanetHuntModel implements TModel {
 
   private load(target: HuntTarget): void {
     const token = ++this.loadToken;
+    this._loadFailedProperty.value = false;
     this.lightCurveProperty.value = null;
     this.clearSearch();
     this.resetSearch();
-    loadLightCurve(target.id)
-      .then((curve) => {
+    // Two handlers rather than a catch, so an error thrown by a listener is not taken for a failed load.
+    this.loadCurve(target.id).then(
+      (curve) => {
         if (token === this.loadToken) {
           this.lightCurveProperty.value = curve;
         }
-      })
-      .catch((error: unknown) => {
-        // A missing data file is a build error; surface it outside the promise so it is not swallowed.
-        queueMicrotask(() => {
-          throw error;
-        });
-      });
+      },
+      () => {
+        if (token === this.loadToken) {
+          this._loadFailedProperty.value = true;
+        }
+      },
+    );
+  }
+
+  /** Loads the selected star's light curve again after a failure. */
+  public retryLoad(): void {
+    this.load(this.targetProperty.value);
   }
 
   private clearSearch(): void {
@@ -277,10 +302,12 @@ export class PlanetHuntModel implements TModel {
   }
 
   public reset(): void {
-    if (this.targetProperty.value === HuntTarget.HD_189733) {
+    if (this.targetProperty.value !== HuntTarget.HD_189733) {
+      this.targetProperty.reset();
+    } else if (this.lightCurveProperty.value) {
       this.resetSearch();
     } else {
-      this.targetProperty.reset();
+      this.retryLoad();
     }
   }
 

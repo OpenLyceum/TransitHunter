@@ -54,6 +54,7 @@ Physics and data: [`doc/model.md`](doc/model.md). Architecture and decisions:
 | `src/common/model/archive.ts` | Typed access to `data/archive.json` |
 | `src/hunt/model/LightCurveData.ts` | Light-curve file format, unpacking, lazy loaders |
 | `src/hunt/model/boxSearch.ts` | Box-least-squares period search, run in slices from `PlanetHuntModel.step` |
+| `src/hunt/model/dipFinder.ts` | Dips that stand out of the unfolded light curve, for Next dip / Previous dip |
 | `src/hunt/view/HuntChartNode.ts` | Planet Hunt chart: zoom/scroll, marks, fold + averages (far side too), depth line, reveal ticks |
 | `src/hunt/view/PeriodSearchNode.ts` | Period-search chart drawn in place of the light curve; click a peak or fold on the strongest dip |
 | `src/hunt/view/PointCloudNode.ts` | Canvas painting of up to ~18 000 points |
@@ -72,10 +73,13 @@ Standard fleet pattern:
   last), and a `*KeyboardHelpContent` wired through the Screen.
 - Custom keyboard interactions, each documented in its keyboard-help dialog: the Dimming planet
   (left/right arrows), the Lining Up 3-D view (arrows rotate), the Planet Hunt depth line (up/down).
-  Dip marks have a keyboard path: zoom/scroll a dip to the middle and press "Mark the middle".
+  Dip marks have a keyboard path: "Next dip" / "Previous dip" (or zoom and scroll) bring a dip to the
+  middle, and "Mark the middle" marks it.
 - Spoken responses: transit start/end when the planet is moved by hand (Dimming); transit
-  starts/stops when a slider changes it (Lining Up).
-- Numbers in descriptions go through `toPlainText` (no rich-text markup).
+  starts/stops when a slider changes it (Lining Up); the shown window, each mark, the end of the period
+  search and a failed load (Planet Hunt).
+- Numbers in descriptions go through `toPlainText` (no rich-text markup). Sliders with a symbol
+  as unit take a `spokenUnitsProperty` (`a11y.common.units`).
 
 ## Commands
 

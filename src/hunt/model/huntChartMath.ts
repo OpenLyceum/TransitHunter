@@ -109,3 +109,39 @@ export function revealTransitIndexRange(
     last: Math.floor((xMax - reference) / periodDays),
   };
 }
+
+/** What a window of a light curve shows, for its description. */
+type WindowLevels = {
+  /** Mean of the values within `halfWidth` of the middle, or null where there are no data. */
+  readonly middle: number | null;
+  /** The lowest point in the window, or null when it holds no data. */
+  readonly lowest: { readonly x: number; readonly y: number } | null;
+};
+
+/** The level at the middle of `xRange`, and the lowest point in it. */
+export function windowLevels(
+  xs: ArrayLike<number>,
+  ys: ArrayLike<number>,
+  xRange: Range,
+  halfWidth: number,
+): WindowLevels {
+  const centre = xRange.getCenter();
+  let sum = 0;
+  let count = 0;
+  let lowest: { x: number; y: number } | null = null;
+  for (let i = 0; i < xs.length; i++) {
+    const x = xs[i];
+    const y = ys[i];
+    if (x === undefined || y === undefined) {
+      continue;
+    }
+    if (Math.abs(x - centre) <= halfWidth) {
+      sum += y;
+      count++;
+    }
+    if (x >= xRange.min && x <= xRange.max && (lowest === null || y < lowest.y)) {
+      lowest = { x: x, y: y };
+    }
+  }
+  return { middle: count > 0 ? sum / count : null, lowest: lowest };
+}

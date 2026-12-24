@@ -122,6 +122,11 @@ export class StringManager {
     return stringProperties.composition;
   }
 
+  /** Unit names as screen readers should say them. */
+  public getSpokenUnitStrings() {
+    return stringProperties.a11y.common.units;
+  }
+
   /** Accessibility strings for the Dimming screen. */
   public getDimmingA11yStrings() {
     return stringProperties.a11y.dimming;

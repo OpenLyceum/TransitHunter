@@ -54,4 +54,33 @@ describe("lightCurveTools", () => {
     expect(ephemerisFromMarks([4, 4.05], 0.15)).toBeNull();
     expect(ephemerisFromMarks([4], 0.15)).toBeNull();
   });
+
+  it.each([
+    [0, 2, 5],
+    [0, 3, 5],
+    [0, 3, 7, 12],
+    [0, 2, 5, 9],
+  ])("finds the period when no two marked dips are neighbours (orbits %s, %s, %s …)", (...orbits) => {
+    const ephemeris = ephemerisFromMarks(
+      orbits.map((n) => 5 + 2.2 * n),
+      0.15,
+    );
+    expect(ephemeris?.period).toBeCloseTo(2.2, 9);
+    expect(ephemeris?.referenceTime).toBeCloseTo(5, 9);
+  });
+
+  it("takes the longest period that fits, and none when the spacing is irregular", () => {
+    expect(ephemerisFromMarks([0, 4.4, 8.8], 0.15)?.period).toBeCloseTo(4.4, 9);
+    expect(ephemerisFromMarks([0, 1, 2.31, 4.77, 6.1, 9.43], 0.15)).toBeNull();
+  });
+
+  it("numbers distant dips correctly although each mark is 0.08 day off", () => {
+    // Every combination of the extreme errors on dips at 0, 1, 3, 8 and 20 orbits.
+    const orbits = [0, 1, 3, 8, 20];
+    for (let signs = 0; signs < 2 ** orbits.length; signs++) {
+      const marks = orbits.map((n, i) => 1 + 2.2 * n + (signs & (1 << i) ? 0.08 : -0.08));
+      const ephemeris = ephemerisFromMarks(marks, 0.15);
+      expect(Math.abs((ephemeris?.period ?? 0) / 2.2 - 1)).toBeLessThan(0.0275);
+    }
+  });
 });

@@ -34,6 +34,15 @@ export function panTimeWindow(window: Range, delta: number, limits: Range): Rang
   return clampTimeWindow(window.min + delta, window.getLength(), limits);
 }
 
+/**
+ * A window centred on `time`, narrowed near the ends of the limits so that `time`
+ * stays in the middle.
+ */
+export function centredTimeWindow(time: number, span: number, limits: Range): Range {
+  const half = Math.min(span / 2, time - limits.min, limits.max - time);
+  return new Range(time - half, time + half);
+}
+
 /** A window of the given start and span, slid back inside the limits. */
 function clampTimeWindow(start: number, span: number, limits: Range): Range {
   const min = Math.min(Math.max(start, limits.min), limits.max - span);

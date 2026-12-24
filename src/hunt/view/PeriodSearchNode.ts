@@ -47,7 +47,11 @@ export class PeriodSearchNode extends Node {
   /** The button below the plot, for the screen's pdomOrder. */
   public readonly usePeakButton: TextPushButton;
 
-  public constructor(model: PlanetHuntModel, width: number, height: number) {
+  /**
+   * @param moveFocus - called when the button is used from the keyboard: folding hides this node, so
+   *   the focus has to go to a control that stays
+   */
+  public constructor(model: PlanetHuntModel, width: number, height: number, moveFocus: () => void) {
     super();
     const strings = StringManager.getInstance().getHuntStrings();
     const a11y = StringManager.getInstance().getHuntA11yStrings();
@@ -140,7 +144,13 @@ export class PeriodSearchNode extends Node {
       textFill: LIGHT_SURFACE_TEXT_FILL,
       maxTextWidth: 220,
       minHeight: BUTTON_HEIGHT,
-      listener: () => model.useSearchPeak(),
+      listener: () => {
+        const focused = this.usePeakButton.isFocused();
+        model.useSearchPeak();
+        if (focused && !this.visible) {
+          moveFocus();
+        }
+      },
       accessibleName: a11y.controls.usePeakStringProperty,
     });
     const hint = new Text(strings.searchHintStringProperty, {

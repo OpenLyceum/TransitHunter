@@ -36,11 +36,13 @@ import {
   TRANSIT_HUNTER_CHECKBOX_OPTIONS,
   TRANSIT_HUNTER_NUMBER_CONTROL_OPTIONS,
 } from "../TransitHunterControlOptions.js";
-import { formatSignificant } from "./chartUtils.js";
+import { formatSignificant, toPlainText } from "./chartUtils.js";
 
 export type CreateNumberControlOptions = {
   /** Localized unit symbol appended after the value (rich text, e.g. M<sub>J</sub>). */
   unitsProperty?: TReadOnlyProperty<string>;
+  /** The units as screen readers should say them, e.g. "Earth radii"; defaults to the symbol without markup. */
+  spokenUnitsProperty?: TReadOnlyProperty<string>;
   /** Significant figures of the readout (default 3). */
   significantFigures?: number;
   /** Arrow-button step; in decades on a logarithmic control (default 1/100 of the range, or 0.02 decade). */
@@ -117,15 +119,26 @@ export function createNumberControl(
       : enabledRangeProperty;
 
   const unitsProperty = options.unitsProperty;
-  const format = (controlled: number): string => {
+  const spokenUnitsProperty = options.spokenUnitsProperty ?? unitsProperty;
+  const withUnits = (value: string, unit: string): string =>
+    StringUtils.fillIn(units.valueUnitsPatternStringProperty.value, { value: value, units: unit });
+  // The readout may use rich text; the accessible string becomes the slider's aria-valuetext, which must not.
+  const format = (controlled: number): { visualString: string; accessibleString: string } => {
     const text = formatSignificant(roundToFigures(toValue(controlled), figures), figures);
-    if (!unitsProperty) {
-      return text;
-    }
-    return options.compactUnits
-      ? `${text}${unitsProperty.value}`
-      : StringUtils.fillIn(units.valueUnitsPatternStringProperty.value, { value: text, units: unitsProperty.value });
+    return {
+      visualString: unitsProperty
+        ? options.compactUnits
+          ? `${text}${unitsProperty.value}`
+          : withUnits(text, unitsProperty.value)
+        : text,
+      accessibleString: toPlainText(spokenUnitsProperty ? withUnits(text, spokenUnitsProperty.value) : text),
+    };
   };
+  const formatDependencies = [
+    units.valueUnitsPatternStringProperty,
+    ...(unitsProperty ? [unitsProperty] : []),
+    ...(spokenUnitsProperty && spokenUnitsProperty !== unitsProperty ? [spokenUnitsProperty] : []),
+  ];
 
   return new NumberControl(
     titleProperty,
@@ -152,12 +165,11 @@ export function createNumberControl(
           },
           backgroundFill: TransitHunterColors.controlSurfaceColorProperty,
           numberFormatter: format,
-          numberFormatterDependencies: unitsProperty
-            ? [unitsProperty, units.valueUnitsPatternStringProperty]
-            : [units.valueUnitsPatternStringProperty],
+          numberFormatterDependencies: formatDependencies,
           maxWidth: CONTROLS_SETTINGS.CREATE_NUMBER_CONTROL_MAX_WIDTH_VARIANT_3,
           minBackgroundWidth: 100,
         },
+        sliderOptions: { pdomDependencies: formatDependencies },
       },
       options.numberControlOptions,
     ),
